@@ -4,6 +4,8 @@
   "name": "history-tree",
   "main": "worker/index.ts",
   "compatibility_date": "2026-12-01",
+  // 保留 dashboard 里设置的普通变量；Secret 不会被部署删除
+  "keep_vars": true,
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",

@@ -439,6 +439,10 @@ npx vite preview --host
 5. 打开 `https://history-tree.xyz/api/agent/health`，应该返回 JSON，
    `configured.liveblocksSecretKey` 为 `true`，且 `roomTokens > 0` 或 `agentToken` 为 `true`。
 
+> `wrangler.jsonc` 已设置 `keep_vars: true`：否则每次 Wrangler 部署都会删掉 dashboard 里的
+> **普通变量**。Secret 不会被部署删除，但它只属于你保存的那个环境和版本；保存后要再部署一次。
+> 所以「dashboard 里能看到变量」不等于「当前线上版本读到了变量」。
+
 ### 方式 B：本地 Wrangler 部署
 
 ```bash
@@ -457,6 +461,24 @@ npm run worker:dev              # 构建 + wrangler dev（带 ASSETS）
 npm run test:agent              # API 15 组 + Worker 入口路由测试
 npx wrangler deploy --dry-run   # 只打包，不上传
 ```
+
+### 如果 health 里 `configured` 全是 false
+
+先看 Worker 名字和当前环境：
+
+- 变量加在了 **Preview**，但 `history-tree.xyz` 走的是 **Production**；切回 Production 再检查一遍。
+- 加完变量只保存了，没有点 **Deploy** / **Deploy latest changes**。保存不等于部署。
+- 你在另一个 Worker 或 Pages 项目里加的变量；确认页面顶部的 Worker 是
+  `history-tree.yxw3096374817.workers.dev` 这一个。
+- 最稳的办法是用 Wrangler 直接写到同名 Worker：
+
+```bash
+npx wrangler secret put LIVEBLOCKS_SECRET_KEY --name history-tree
+npx wrangler secret put AGENT_ROOM_TOKENS --name history-tree
+npm run deploy
+```
+
+`wrangler secret put` 会提示你输入值，值不要写进仓库。
 
 ### 如果 `/api/agent` 还是返回 HTML
 
