@@ -23,6 +23,15 @@
 - `tools/test-worker-routing.mjs`：验证 `/api/agent` 走 Functions、其他路径走 ASSETS。
 - 本地用 `wrangler dev` 实测过：health 返回 JSON、OPTIONS 返回 204、未知路径回退到 index.html。
 
+### 节点添加人
+
+- `TimelineEvent` 新增 `createdBy`：网页端新建节点时写当前昵称；编辑时保留原添加人，PATCH 不改它。
+- 详情卡/手机抽屉显示「添加人 + 添加时间」；`src/lib/identity.ts` 统一昵称读写。
+- Agent API 新增事件默认 `createdBy: "Agent"`，POST 可传 `createdBy` 覆盖（≤80 字）。
+- 旧数据没有 `createdBy`：教材显示「教材」、Agent 显示「Agent」、普通节点显示「未记录」。
+- 这是自报昵称，不是登录身份，不能当严肃审计；需要实名/防篡改要另做账号体系。
+- API 版本升到 `1.2.0`。
+
 ### 按房间 Token
 
 - 新增 `AGENT_ROOM_TOKENS`：JSON 映射 `{"房间号":"token"}`，值也可以是 token 数组，方便轮换。

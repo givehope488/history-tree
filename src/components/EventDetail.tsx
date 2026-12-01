@@ -1,5 +1,5 @@
 import type { Country, TimelineEvent } from '../types';
-import { formatDisplay } from '../lib/time';
+import { formatCreatedAt, formatDisplay } from '../lib/time';
 import { renderMarkdown } from '../lib/markdown';
 import { useStore } from '../store';
 import { CountryBadge, SourceBadge, TagList } from './ui';
@@ -18,11 +18,22 @@ interface Props {
   beforeAction?: () => void;
 }
 
+/** 旧数据没有 createdBy：教材/Agent 用来源兜底，普通节点如实显示「未记录」 */
+function creatorOf(event: TimelineEvent): string {
+  const name = (event.createdBy ?? '').trim();
+  if (name) return name;
+  if (event.source === 'textbook') return '教材';
+  if (event.source === 'agent') return 'Agent';
+  return '未记录';
+}
+
 /** 节点详情正文：桌面卡片与手机抽屉共用，保证两处内容永远一致 */
 export function EventDetail({ event, country, variant = 'card', onClose, beforeAction }: Props) {
   const { dispatch, requestDeleteEvent } = useStore();
   const links = (event.links ?? []).filter((link) => link.url.trim() !== '');
   const sheet = variant === 'sheet';
+  const creator = creatorOf(event);
+  const created = event.source === 'textbook' ? '' : formatCreatedAt(event.createdAt);
 
   const edit = () => {
     beforeAction?.();
@@ -54,6 +65,16 @@ export function EventDetail({ event, country, variant = 'card', onClose, beforeA
       <h3 className={`font-bold text-ink-900 ${sheet ? 'text-base leading-7' : 'text-sm leading-6'}`}>
         {event.title || '（未命名事件）'}
       </h3>
+
+      <p
+        className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-ink-400"
+        title="昵称由添加者自报，未做身份认证"
+      >
+        <span>
+          添加人：<span className="font-medium text-ink-500">{creator}</span>
+        </span>
+        {created ? <span>· {created}</span> : null}
+      </p>
 
       {event.detail.trim() ? (
         <div className="md-body mt-2">{renderMarkdown(event.detail)}</div>

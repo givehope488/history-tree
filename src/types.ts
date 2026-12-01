@@ -54,6 +54,11 @@ export interface TimelineEvent {
   tags?: string[];
   time: TimeValue;
   source?: EventSource;
+  /**
+   * 添加人显示名：网页端写当前昵称，Agent 写入默认 "Agent"。
+   * 这是自报昵称，不是登录身份；旧数据没有这个字段。
+   */
+  createdBy?: string;
   createdAt: string;
   updatedAt: string;
   /** 软删除（墓碑），含义同 Country.deletedAt */

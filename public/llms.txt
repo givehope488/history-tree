@@ -29,5 +29,6 @@
 - `POST /api/agent/rooms/<roomId>/events/batch`（一次最多 50 条）
 - `GET/POST /api/agent/rooms/<roomId>/countries`
 
-注意：Agent 写入的事件会标记为 `source: "agent"`，网页端显示「Agent」徽标；
-修改或删除自己写入的事件不需要额外权限，和网页端共用同一套软删除墓碑。
+注意：Agent 写入的事件会标记为 `source: "agent"`，并默认记录 `createdBy: "Agent"`；
+可以在新增事件的 body 里传 `createdBy` 覆盖（最多 80 字），方便区分是哪个 Agent 加的。
+网页端会显示「Agent」徽标和「添加人」；修改或删除事件不需要额外权限，和网页端共用同一套软删除墓碑。

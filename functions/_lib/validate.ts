@@ -11,6 +11,7 @@ const MAX_TAG_LENGTH = 40;
 const MAX_LINKS = 10;
 const MAX_LINK_LABEL = 80;
 const MAX_NAME = 40;
+const MAX_CREATOR = 80;
 
 function asRecord(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
@@ -45,6 +46,16 @@ function readDetail(value: unknown): string {
     throw new DomainError(400, 'VALIDATION_ERROR', `detail 太长，最多 ${MAX_DETAIL} 个字符。`);
   }
   return value;
+}
+
+/** Agent 写入时的添加人显示名；不填默认 "Agent" */
+function readCreator(value: unknown): string {
+  if (value === undefined || value === null || value === '') return 'Agent';
+  if (typeof value !== 'string') {
+    throw new DomainError(400, 'VALIDATION_ERROR', 'createdBy 必须是字符串。');
+  }
+  const text = value.trim().replace(/\s+/g, ' ');
+  return (text || 'Agent').slice(0, MAX_CREATOR);
 }
 
 function newId(prefix: string): string {
@@ -184,6 +195,7 @@ export interface NewEventInput {
   detail?: unknown;
   links?: unknown;
   tags?: unknown;
+  createdBy?: unknown;
 }
 
 export function normalizeNewEvent(raw: unknown, countries: Country[]): TimelineEvent {
@@ -205,6 +217,7 @@ export function normalizeNewEvent(raw: unknown, countries: Country[]): TimelineE
     ...(tags ? { tags } : {}),
     time,
     source: 'agent',
+    createdBy: readCreator(record.createdBy),
     createdAt: stamp,
     updatedAt: stamp,
   };

@@ -184,3 +184,16 @@ export function timeFromDateInput(value: string): TimeValue {
   const time = timeFromInput(value);
   return time;
 }
+
+/**
+ * 添加时间的展示：「2026-12-01 15:30」。
+ * 旧数据的 createdAt 可能是 1970 占位，直接返回空串，不展示假时间。
+ */
+export function formatCreatedAt(raw: string | undefined): string {
+  if (!raw) return '';
+  const date = new Date(raw);
+  if (Number.isNaN(date.getTime()) || date.getFullYear() <= 1970) return '';
+  const hh = String(date.getHours()).padStart(2, '0');
+  const mm = String(date.getMinutes()).padStart(2, '0');
+  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())} ${hh}:${mm}`;
+}

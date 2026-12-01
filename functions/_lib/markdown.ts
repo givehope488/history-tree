@@ -1,6 +1,14 @@
 import type { PersistedData, TimelineEvent } from '../../src/types';
 import { formatDisplay, timeKey, toSortable } from '../../src/lib/time';
 
+function creatorOf(event: TimelineEvent): string {
+  const name = (event.createdBy ?? '').trim();
+  if (name) return name;
+  if (event.source === 'textbook') return '教材';
+  if (event.source === 'agent') return 'Agent';
+  return '未记录';
+}
+
 /**
  * 给 LLM 读的紧凑 Markdown：按时间分组，事件带 id、国家、标签、链接。
  * 比原始 JSON 省 token，也保留了后续 PATCH / DELETE 需要的 eventId。
@@ -56,6 +64,7 @@ export function roomToMarkdown(
       lines.push(`### ${event.title || '（未命名事件）'}`);
       lines.push(`- 事件 id：\`${event.id}\``);
       lines.push(`- 国家：${country?.name ?? event.countryId}`);
+      lines.push(`- 添加人：${creatorOf(event)}`);
       if (event.tags && event.tags.length > 0) lines.push(`- 标签：${event.tags.join('、')}`);
       if (event.links && event.links.length > 0) {
         const links = event.links

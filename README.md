@@ -98,6 +98,9 @@ Agent API 支持两种 Cloudflare 部署方式：
 - **`countryId` 可以填 id 或名称**（`china` / `中国` 都行）。
 - **PATCH 只写传入的字段**，不会覆盖别人同时改的其他字段；`detail/links/tags` 传 `null` 表示清空。
 - Agent 新增的事件 `source` 是 `"agent"`，网页端会显示紫色「Agent」徽标。
+- 新增事件会记录 `createdBy`（添加人显示名）：网页端写当前昵称，Agent 默认 `"Agent"`，
+  也可以在 POST 里传 `createdBy` 覆盖（最多 80 字）。详情卡/抽屉会显示「添加人 + 添加时间」；
+  PATCH 不会修改添加人。旧数据没有这个字段，界面按来源显示「教材 / Agent / 未记录」。
 - 删除是**软删除墓碑**，GET 默认过滤；`?includeDeleted=1` 可以看到。
 - 空房间由 Agent 写入第一条内容时会把 `meta.seeded` 置为 true，网页端不会再自动灌教材骨架；
   想初始化教材骨架请显式 `POST /rooms/{roomId}/seed`。
@@ -273,6 +276,7 @@ src/
    ├─ time.ts                  normalizeTime / timeKey / toSortable / toDayNumber / formatDisplay
    ├─ markdown.tsx             轻量 Markdown 渲染（输出 React 节点，不用 innerHTML）
    ├─ storage.ts               localStorage 读写、JSON 导入导出、任意 JSON 的清洗守卫
+   ├─ identity.ts              昵称读写与「添加人」显示名解析（自报昵称，不是登录身份）
    ├─ useMediaQuery.ts         手机/桌面断点查询（详情抽屉、紧凑节点用）
    └─ id.ts                    无依赖 id 生成
 └─ components/
@@ -363,6 +367,8 @@ npm run build:standalone      # → demo-standalone.html
 
 - 详情 Markdown 只支持标题、列表、加粗、斜体、行内代码、链接、引用、分隔线；**不支持图片**。
 - 链接仅允许 `http/https/mailto`，其余协议按纯文本渲染，避免注入。
+- 节点详情里的「添加人」是**自报昵称**，不是登录身份，也没有防篡改；它适合班级内追溯，
+  不能当作严肃的审计记录。旧数据没有添加人字段的会显示「未记录」。
 - 分支较多时图形会横向滚动（轨道宽度固定，不会压缩到看不清）。
 - 纵向按真实时间比例，因此时间跨度大的两个节点之间会留出较大空白（这是「比例」的代价）。
 - 协同是**整字段覆盖**：两个人同时改**同一个字段**（比如都改标题），后保存的会赢，

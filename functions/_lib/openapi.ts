@@ -6,7 +6,7 @@ export const OPENAPI_SPEC = {
   openapi: '3.1.0',
   info: {
     title: '历史事件树状图 · Agent API',
-    version: '1.1.0',
+    version: '1.2.0',
     description:
       '读取和写入 Liveblocks 房间里的历史事件树。数据与网页端实时协同：Agent 写入后，同一房间的浏览器会立刻看到。所有房间接口都需要 Bearer Token：管理员 Token（AGENT_API_TOKEN）可访问所有房间；房间 Token（AGENT_ROOM_TOKENS）只能访问配置里对应的房间。',
   },
@@ -88,6 +88,10 @@ export const OPENAPI_SPEC = {
           tags: { type: 'array', items: { type: 'string' } },
           time: { $ref: '#/components/schemas/Time' },
           source: { type: 'string', enum: ['textbook', 'user', 'agent'] },
+          createdBy: {
+            type: 'string',
+            description: '添加人显示名（自报昵称或 Agent）；旧数据可能没有',
+          },
           createdAt: { type: 'string', format: 'date-time' },
           updatedAt: { type: 'string', format: 'date-time' },
           deletedAt: { type: 'string', format: 'date-time', description: '软删除墓碑；仅 includeDeleted=1 时出现' },
@@ -131,6 +135,11 @@ export const OPENAPI_SPEC = {
           detail: { type: 'string', description: 'Markdown' },
           links: { type: 'array', items: { $ref: '#/components/schemas/Link' } },
           tags: { type: 'array', items: { type: 'string' } },
+          createdBy: {
+            type: 'string',
+            maxLength: 80,
+            description: '可选；Agent 名字，不填默认 "Agent"',
+          },
         },
       },
       EventPatch: {

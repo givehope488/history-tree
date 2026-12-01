@@ -3,7 +3,7 @@
  * 不依赖 @cloudflare/workers-types：这里只用到标准 Request/Response。
  */
 
-export const API_VERSION = '1.1.0';
+export const API_VERSION = '1.2.0';
 
 export interface Env {
   /** Liveblocks 项目后台的 secret key；只放在 Cloudflare 环境变量里 */

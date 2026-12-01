@@ -304,11 +304,13 @@ async function main() {
         detail: '**详情**\n\n- 第一条',
         tags: ['测试', '时间轴'],
         links: [{ label: '官网', url: 'https://example.com' }],
+        createdBy: '测试 Agent',
       },
     });
     assert.equal(created.status, 201);
     eventId = created.json.event.id;
     assert.equal(created.json.event.source, 'agent');
+    assert.equal(created.json.event.createdBy, '测试 Agent');
     assert.equal(created.json.event.time.start, '2012-11-08');
     assert.match(created.json.event.time.display, /2012年11月8日/);
 
@@ -318,6 +320,7 @@ async function main() {
     assert.ok(fields instanceof Y.Map, '事件应该是一条嵌套 Y.Map');
     assert.equal(fields.get('title'), '测试事件');
     assert.equal(fields.get('source'), 'agent');
+    assert.equal(fields.get('createdBy'), '测试 Agent');
     assert.equal(doc.getMap('meta').get('seeded'), true);
     assert.equal(doc.getMap('meta').get('seededBy'), 'agent');
   });
@@ -341,6 +344,7 @@ async function main() {
     assert.match(String(markdown.headers.get('content-type')), /text\/markdown/);
     assert.match(markdown.text, /### 测试事件/);
     assert.match(markdown.text, /事件 id/);
+    assert.match(markdown.text, /添加人：测试 Agent/);
 
     const mdSnapshot = await call('GET', '/rooms/r1/snapshot?format=markdown');
     assert.equal(mdSnapshot.status, 200);
@@ -381,6 +385,7 @@ async function main() {
     assert.equal(patched.json.event.title, '改后标题');
     assert.equal(patched.json.event.detail, before.detail, '没传 detail 时不能覆盖');
     assert.equal(patched.json.event.countryId, before.countryId);
+    assert.equal(patched.json.event.createdBy, before.createdBy, 'PATCH 不应该改添加人');
     assert.notEqual(patched.json.event.updatedAt, before.updatedAt);
 
     const cleared = await call('PATCH', `/rooms/r1/events/${eventId}`, {
@@ -416,6 +421,7 @@ async function main() {
     const range = snapshot.json.events.find((event) => event.title === '区间事件');
     assert.equal(range.time.precision, 'range');
     assert.equal(range.time.end, '2013-06');
+    assert.equal(range.createdBy, 'Agent');
     const year = snapshot.json.events.find((event) => event.title === '只有年份');
     assert.match(year.time.display, /^2014年/);
 

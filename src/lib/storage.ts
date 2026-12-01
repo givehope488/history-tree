@@ -91,6 +91,7 @@ export function parseEvent(value: unknown): TimelineEvent | null {
   if (!id) return null;
   const source: EventSource =
     value.source === 'textbook' ? 'textbook' : value.source === 'agent' ? 'agent' : 'user';
+  const createdBy = str(value.createdBy).trim().slice(0, 80);
   return {
     id,
     title: str(value.title).trim(),
@@ -100,6 +101,7 @@ export function parseEvent(value: unknown): TimelineEvent | null {
     tags: strArray(value.tags),
     time: parseTimeValue(value.time),
     source,
+    ...(createdBy ? { createdBy } : {}),
     createdAt: str(value.createdAt) || new Date(0).toISOString(),
     updatedAt: str(value.updatedAt) || str(value.createdAt) || new Date(0).toISOString(),
     ...(str(value.deletedAt).trim() ? { deletedAt: str(value.deletedAt).trim() } : {}),

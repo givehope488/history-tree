@@ -1,30 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useOthers, useSelf, useStatus, useUpdateMyPresence } from '@liveblocks/react';
 import { useStore } from '../store';
+import { loadNickname, saveNickname } from '../lib/identity';
 
 /* ================================================================== *
  * 协同条：昵称、在线成员、「谁正在编辑」、分享链接、清空口令
  * 只在配了 Liveblocks key（协同模式）时才会挂载——里面用了 Liveblocks 的
  * hooks，必须待在 RoomProvider 里面。
  * ================================================================== */
-
-const NICKNAME_KEY = 'ch10-history-tree:nickname';
-
-function loadNickname(): string {
-  try {
-    return window.localStorage.getItem(NICKNAME_KEY) ?? '';
-  } catch {
-    return '';
-  }
-}
-
-function saveNickname(name: string): void {
-  try {
-    window.localStorage.setItem(NICKNAME_KEY, name);
-  } catch {
-    /* 隐私模式下忽略：本次会话内仍然有效 */
-  }
-}
 
 /** 昵称首字，用作头像 */
 function initial(name: string | null, fallback: string): string {

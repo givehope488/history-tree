@@ -16,6 +16,7 @@ import type { Country, EventDraftInput, PersistedData, TimelineEvent, TimeValue 
 import { uid } from './lib/id';
 import { formatDisplay, normalizeTime, toSortable } from './lib/time';
 import { createSeedData, DATA_VERSION } from './lib/storage';
+import { currentCreator } from './lib/identity';
 import {
   createLocalBackend,
   createYjsBackend,
@@ -125,8 +126,14 @@ function eventTimeFromInput(input: EventDraftInput): TimelineEvent['time'] {
   return { ...normalized, display: normalized.display || formatDisplay(normalized) };
 }
 
-function buildEvent(input: EventDraftInput, existing?: TimelineEvent): TimelineEvent {
+function buildEvent(
+  input: EventDraftInput,
+  existing: TimelineEvent | undefined,
+  createdBy: string,
+): TimelineEvent {
   const timestamp = nowIso();
+  // 编辑时保留原来的添加人；只有新建才写入当前昵称
+  const creator = existing ? existing.createdBy : createdBy;
   return {
     id: existing?.id ?? input.id ?? uid('e'),
     title: input.title.trim(),
@@ -136,6 +143,7 @@ function buildEvent(input: EventDraftInput, existing?: TimelineEvent): TimelineE
     tags: input.tags.filter((tag) => tag.trim() !== ''),
     time: eventTimeFromInput(input),
     source: existing?.source ?? 'user',
+    ...(creator ? { createdBy: creator } : {}),
     createdAt: existing?.createdAt ?? timestamp,
     updatedAt: timestamp,
   };
@@ -357,7 +365,11 @@ function StoreShell({
             return;
           }
 
-          const event = buildEvent({ ...action.input, id: target?.id ?? action.input.id }, target);
+          const event = buildEvent(
+            { ...action.input, id: target?.id ?? action.input.id },
+            target,
+            currentCreator(backend.collaborative),
+          );
 
           if (target) {
             // 只写改动过的字段：别人同时在改这个节点的其他字段，改动不会被我们覆盖
