@@ -10,8 +10,12 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "build:standalone": "tsc --noEmit && vite build --mode standalone && node tools/build-standalone.mjs",
+    "deploy": "npm run build && wrangler deploy",
+    "worker:dev": "npm run build && wrangler dev",
     "build:agent-test": "esbuild \"functions/api/agent/[[path]].ts\" --bundle --format=esm --platform=node --external:yjs --outfile=tools/.agent-bundle.mjs",
-    "test:agent": "npm run build:agent-test && node tools/test-agent-api.mjs"
+    "build:worker-test": "esbuild worker/index.ts --bundle --format=esm --platform=node --external:yjs --outfile=tools/.worker-bundle.mjs",
+    "test:worker": "npm run build:worker-test && node tools/test-worker-routing.mjs",
+    "test:agent": "npm run build:agent-test && node tools/test-agent-api.mjs && npm run test:worker"
   },
   "dependencies": {
     "@liveblocks/client": "^3.24.5",
@@ -29,6 +33,7 @@
     "postcss": "8.5.31",
     "tailwindcss": "3.4.19",
     "typescript": "5.9.3",
-    "vite": "6.4.5"
+    "vite": "6.4.5",
+    "wrangler": "^4.169.1"
   }
 }

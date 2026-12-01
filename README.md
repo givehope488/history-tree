@@ -56,7 +56,12 @@ npm run preview    # 本地预览构建产物
 
 ## Agent 接口（`/api/agent`）
 
-在同一个 Cloudflare Pages 项目里加了 `functions/`，部署后自动出现 `/api/agent/*`。
+Agent API 支持两种 Cloudflare 部署方式：
+
+- **Cloudflare Pages**：`functions/` 会自动变成 `/api/agent/*`；
+- **Cloudflare Worker**：由 `worker/index.ts` 把 `/api/agent*` 交给同一套路由，
+  `wrangler.jsonc` 配置静态资源和 SPA 回退。当前 `history-tree.xyz` 是这种方式。
+
 它用 Liveblocks **secret key** 通过官方 REST 读写房间的 Yjs 文档，和浏览器多人协同完全兼容。
 
 - 自描述：`GET /api/agent`
@@ -125,9 +130,18 @@ AGENT_ROOM_TOKENS={"abc123":"token-for-abc123","def456":["old-token","new-token"
 
 ```bash
 cp .dev.vars.example .dev.vars   # 填上 sk_... 和至少一种 Agent Token（.dev.vars 已被 gitignore）
+
+# Pages 方式：站点 + Functions 一起跑
 npm run build
-npx wrangler pages dev dist      # 站点 + /api/agent 一起跑
-npm run test:agent               # 不需要网络：用内存 Y.Doc 模拟 Liveblocks 跑整套读写测试
+npx wrangler pages dev dist
+
+# Worker 方式（当前 history-tree.xyz）：构建 + 带 ASSETS 的本地 Worker
+npm run worker:dev
+
+# 部署到现有 Worker（需要先 npx wrangler login）
+npm run deploy
+
+npm run test:agent               # 内存 Y.Doc 跑 API + Worker 入口路由测试，不需要网络
 ```
 
 > **secret key 不是 `VITE_` 变量**，不要写进 `.env.local`；那样会被打进前端产物。
@@ -273,15 +287,19 @@ src/
    ├─ CountrySelect.tsx        可搜索、可新建的国家选择器
    ├─ ConfirmDialog.tsx        二次确认（可选要求输入清空口令）
    └─ ui.tsx                   标签、提示条、空状态
-functions/                    Cloudflare Pages Functions（部署后变成 /api/agent/*）
+functions/                    Agent REST 路由（Pages 自动挂载；Worker 由 worker/index.ts 转接）
 ├─ _lib/                      鉴权、Liveblocks REST、Yjs 读写、校验、Markdown、OpenAPI
 └─ api/agent/[[path]].ts      Agent REST 路由
+worker/
+└─ index.ts                   Worker 入口：/api/agent 走 Functions，其余走 ASSETS
+wrangler.jsonc                Worker 名称、入口、静态资源与 SPA 回退配置
 public/
 └─ llms.txt                   站点根目录的 Agent 说明
 tools/
 ├─ build-standalone.mjs        把 dist/ 变成可双击的 demo-standalone.html（只用 Node 内置模块）
-└─ test-agent-api.mjs          用内存 Y.Doc 模拟 Liveblocks 的 Agent API 测试
-.dev.vars.example              本地 wrangler pages dev 的环境变量样例（复制成 .dev.vars）
+├─ test-agent-api.mjs          用内存 Y.Doc 模拟 Liveblocks 的 Agent API 测试
+└─ test-worker-routing.mjs     Worker 入口路由测试（API vs 静态资源）
+.dev.vars.example              本地 wrangler pages dev / wrangler dev 的环境变量样例（复制成 .dev.vars）
 ```
 
 ## 数据与规则要点
@@ -354,9 +372,9 @@ npm run build:standalone      # → demo-standalone.html
 - 本地快照只是「连接期间的占位」「房间被清空时的恢复源」「新房间的种子」，
   **不是完整备份**；真正的数据在房间（服务器）里。
 - 快照是**整块覆盖**的，只保留最近一份，没有历史版本。
-- **Agent API 依赖 Cloudflare Pages Functions**：部署在纯静态平台（GitHub Pages 等）时 `/api/agent/*` 不存在。
-  它还需要 `LIVEBLOCKS_SECRET_KEY`（不是 public key），以及至少一种 Agent Token
-  （`AGENT_ROOM_TOKENS` 或 `AGENT_API_TOKEN`）。
+- **Agent API 依赖 Cloudflare Pages Functions 或 Worker 入口**：纯静态平台（GitHub Pages 等）没有；
+  Pages 用 `functions/`，Worker 用 `worker/index.ts`。它还需要 `LIVEBLOCKS_SECRET_KEY`（不是 public key），
+  以及至少一种 Agent Token（`AGENT_ROOM_TOKENS` 或 `AGENT_API_TOKEN`）。
 - **管理员 Token 对所有房间都有写权限**，泄露等于拿到整站编辑权限；按房间发钥匙时，
   每个人只拿到自己房间的 Token，泄露只影响一个房间。两种 Token 都只放服务端，定期轮换。
   CORS 默认 `*`，真正的门是 Bearer Token；生产环境建议配 `AGENT_ALLOWED_ORIGIN`，

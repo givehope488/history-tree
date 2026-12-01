@@ -8,7 +8,22 @@
 
 ---
 
-## 0. 最近一次改动（2026-12-01）：按房间发 Agent Token
+## 0. 最近一次改动（2026-12-01）：按房间发 Agent Token + Worker 入口
+
+### Worker 入口（history-tree.xyz）
+
+线上实际是 **Cloudflare Worker + 静态资源**，不是 Pages，所以 `functions/` 不会被自动挂载。
+新增：
+
+- `worker/index.ts`：`/api/agent` 和 `/api/agent/*` 转给现有 Functions 路由，其余交给 `ASSETS`。
+- `wrangler.jsonc`：`name: history-tree`、`main`、`assets.directory: ./dist`、
+  `ASSETS` 绑定、SPA 回退，以及 `run_worker_first: ["/api/agent", "/api/agent/*"]`。
+  这样只有 API 请求进 Worker，静态资源不受影响。
+- `package.json`：`deploy`（build + wrangler deploy）、`worker:dev`、`test:worker`。
+- `tools/test-worker-routing.mjs`：验证 `/api/agent` 走 Functions、其他路径走 ASSETS。
+- 本地用 `wrangler dev` 实测过：health 返回 JSON、OPTIONS 返回 204、未知路径回退到 index.html。
+
+### 按房间 Token
 
 - 新增 `AGENT_ROOM_TOKENS`：JSON 映射 `{"房间号":"token"}`，值也可以是 token 数组，方便轮换。
 - 房间 Token 只能访问自己那个房间；`/rooms` 列表和创建只认管理员 `AGENT_API_TOKEN`。
@@ -16,11 +31,13 @@
 - 两者都没配时返回 500 `MISSING_CONFIG`；`AGENT_ROOM_TOKENS` 格式错误返回 500 `INVALID_CONFIG`，
   失败关闭，不会误放行。
 - `/api/agent/health` 增加 `configured.roomTokens` 和 `roomTokensValid`。
-- 测试增加到 15 组：房间 Token 读写、跨房间越权、token 数组、管理员、房间 Token 不能列房间、坏配置。
+- API 测试 15 组：房间 Token 读写、跨房间越权、token 数组、管理员、房间 Token 不能列房间、坏配置；
+  另加 1 组 Worker 入口路由测试。
 - API 版本升到 `1.1.0`。
 
 **部署变化**：不再强制 `AGENT_API_TOKEN`。只给一个房间用就配 `AGENT_ROOM_TOKENS`；
 要管理所有房间再配 `AGENT_API_TOKEN`。至少配一种。
+Worker 部署（当前线上）看 [DEPLOY.md 第九节](./DEPLOY.md)。
 
 ---
 

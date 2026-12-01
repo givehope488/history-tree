@@ -54,6 +54,10 @@ grep -c "pk_dev" dist/assets/*.js
 
 ## 二、推荐方案：Git 仓库 + 平台自动构建
 
+> **当前 history-tree.xyz 是 Cloudflare Worker + 静态资源，不是 Pages。**
+> Worker 不会自动识别 `functions/`，请直接看 [第九节](#九部署成-cloudflare-worker当前-history-treexyz)。
+> 下面的 Pages 步骤只适用于新建 Pages 项目。
+
 好处：以后改了内容只要 `git push`，平台自动重新构建部署，不用手动上传。
 
 ### 第 1 步：推到 GitHub
@@ -269,10 +273,11 @@ Please update the Vite version to at least "6.0.0" and try again.
   `@vitejs/plugin-react@4.7.0` 只支持到 Vite 7，升 8 必须同时升 plugin-react 到 6.x，
   会额外引入 `oxc-transform-react`、`@rolldown/plugin-babel`、`babel-plugin-react-compiler` 三个 peer 依赖。
 
-### 7. `/api/agent` 返回 404
+### 7. `/api/agent` 返回 404 / HTML
 
-- 当前托管平台不是 Cloudflare Pages（或没有开启 Functions）。GitHub Pages / 纯静态空间没有这个接口。
-- 仓库根目录的 `functions/` 没被推上去，或者部署的不是最新 commit。
+- 当前托管平台不是 Cloudflare Pages，也不是配置了 `worker/index.ts` 的 Worker。GitHub Pages / 纯静态空间没有这个接口。
+- 如果是 **Worker**（例如 history-tree.xyz）：`functions/` 不会自动生效，必须用 `worker/index.ts` + `wrangler.jsonc`，见第九节。
+- 如果是 Pages：仓库根目录的 `functions/` 没被推上去，或者部署的不是最新 commit。
 - 访问的是 `/api/agent/`（带尾斜杠）也应该可以；如果还是 404，先看 `/api/agent/health`。
 
 ### 8. `/api/agent/health` 显示 configured 为 false / 500
@@ -318,11 +323,12 @@ Agent 写入的事件会标记 `source: "agent"`，网页端显示紫色「Agent
 
 ---
 
-## 七、Agent 接口（Pages Functions）
+## 七、Agent 接口（Pages / Worker）
 
 ### 它是什么
 
-`functions/` 目录会被 Cloudflare Pages 自动编译成 `/api/agent/*`：
+- **Pages**：`functions/` 目录会被自动编译成 `/api/agent/*`。
+- **Worker**（当前 history-tree.xyz）：`worker/index.ts` 把 `/api/agent*` 转给同一套 Functions 路由，其余请求交给静态资源。部署见第九节。
 
 - 用 Liveblocks **secret key** 调官方 REST 的 Yjs 接口
   （`GET /v2/rooms/:id/ydoc-binary` 读、`PUT /v2/rooms/:id/ydoc` 写增量）。
@@ -368,7 +374,8 @@ npm run test:agent
 ```
 
 不需要网络：测试脚本用内存里的 `Y.Doc` 模拟 Liveblocks 的
-`ydoc-binary` / `ydoc` 接口，覆盖鉴权、按房间 Token、读写、批量、并发合并、软删除、教材骨架等 15 组场景。
+`ydoc-binary` / `ydoc` 接口，覆盖鉴权、按房间 Token、读写、批量、并发合并、软删除、教材骨架等 15 组场景；
+另有 1 组 Worker 入口路由测试（API 走 Functions，其余走 ASSETS）。
 
 ### 安全
 
@@ -402,3 +409,59 @@ npx vite preview --host
 ```
 
 唯一的限制是**你的电脑得一直开着**，你一关大家就都打不开了。
+
+---
+
+## 九、部署成 Cloudflare Worker（当前 history-tree.xyz）
+
+`functions/` 是 Pages 的约定，Worker 不会自动把它变成路由。仓库里已经加好了：
+
+- `worker/index.ts`：`/api/agent` 和 `/api/agent/*` 交给 `functions/api/agent/[[path]].ts`，
+  其余请求交给 `ASSETS`（`dist/`，带 SPA 回退）。
+- `wrangler.jsonc`：Worker 名称、入口、静态资源目录、`ASSETS` 绑定、
+  `not_found_handling: "single-page-application"`，以及只让 API 进 Worker 的
+  `run_worker_first: ["/api/agent", "/api/agent/*"]`。
+
+### 方式 A：Workers Builds 连 GitHub（推荐，当前线上）
+
+1. 确认 `wrangler.jsonc` 里的 `name` 就是现有 Worker 名。截图里的 Worker URL 是
+   `history-tree.yxw3096374817.workers.dev`，所以应该是 `history-tree`。
+   名字不一致会新建一个 Worker，而不是更新 `history-tree.xyz`。
+2. Worker → Settings → Build：
+   - Build command：`npm run build`
+   - Deploy command：`npx wrangler deploy`
+3. Worker → Settings → Variables and Secrets（Production 和 Preview 都加）：
+   - `LIVEBLOCKS_SECRET_KEY`：`sk_...`
+   - `AGENT_ROOM_TOKENS`：`{"房间号":"token"}`
+   - `VITE_LIVEBLOCKS_PUBLIC_KEY`：`pk_...`（构建时要用；没有它前端会退回单机模式）
+   - 可选：`AGENT_API_TOKEN`、`AGENT_ALLOWED_ORIGIN`、`AGENT_READONLY`
+4. push 后 Workers Builds 会自动构建；没触发就在 Deployments 里手动重试。
+5. 打开 `https://history-tree.xyz/api/agent/health`，应该返回 JSON，
+   `configured.liveblocksSecretKey` 为 `true`，且 `roomTokens > 0` 或 `agentToken` 为 `true`。
+
+### 方式 B：本地 Wrangler 部署
+
+```bash
+npm install
+npx wrangler login      # 你本人浏览器授权
+npm run deploy          # npm run build && wrangler deploy
+```
+
+自定义域名 `history-tree.xyz` 和 `*.history-tree.xyz` 会继续挂在同名 Worker 上；
+Liveblocks 数据在云端房间里，不受重新部署影响。
+
+### 本地验证
+
+```bash
+npm run worker:dev              # 构建 + wrangler dev（带 ASSETS）
+npm run test:agent              # API 15 组 + Worker 入口路由测试
+npx wrangler deploy --dry-run   # 只打包，不上传
+```
+
+### 如果 `/api/agent` 还是返回 HTML
+
+- `wrangler.jsonc` 的 `name` 不是 `history-tree`，`wrangler deploy` 新建了另一个 Worker。
+- Deploy command 不是 `npx wrangler deploy`，配置没被使用。
+- `run_worker_first` 没匹配到 API，检查是否是 `["/api/agent", "/api/agent/*"]`。
+- 线上还是旧部署，去 Deployments 看 commit 是不是最新。
+- 域名上配了 `/* → /index.html` 的 Redirect Rules / Transform Rules，把 `/api/agent/*` 也吞了。

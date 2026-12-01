@@ -14,6 +14,7 @@ demo-standalone.html
 
 # 测试用的临时 bundle
 tools/.agent-bundle.mjs
+tools/.worker-bundle.mjs
 
 # 编辑器 / 系统
 .DS_Store

@@ -1,0 +1,14 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // 线上 Worker 的名字；必须是现有 Worker，否则会新建一个而不是更新 history-tree.xyz
+  "name": "history-tree",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    // 只让 API 请求进入 Worker；静态资源仍然直接由 assets 处理
+    "run_worker_first": ["/api/agent", "/api/agent/*"]
+  }
+}
