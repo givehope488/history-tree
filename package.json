@@ -9,7 +9,9 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "build:standalone": "tsc --noEmit && vite build --mode standalone && node tools/build-standalone.mjs"
+    "build:standalone": "tsc --noEmit && vite build --mode standalone && node tools/build-standalone.mjs",
+    "build:agent-test": "esbuild \"functions/api/agent/[[path]].ts\" --bundle --format=esm --platform=node --external:yjs --outfile=tools/.agent-bundle.mjs",
+    "test:agent": "npm run build:agent-test && node tools/test-agent-api.mjs"
   },
   "dependencies": {
     "@liveblocks/client": "^3.24.5",

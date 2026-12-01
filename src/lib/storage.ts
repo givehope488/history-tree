@@ -89,7 +89,8 @@ export function parseEvent(value: unknown): TimelineEvent | null {
   if (!isRecord(value)) return null;
   const id = str(value.id).trim();
   if (!id) return null;
-  const source: EventSource = value.source === 'textbook' ? 'textbook' : 'user';
+  const source: EventSource =
+    value.source === 'textbook' ? 'textbook' : value.source === 'agent' ? 'agent' : 'user';
   return {
     id,
     title: str(value.title).trim(),

@@ -4,8 +4,8 @@
  * 中国是主分支（中央主干），其余国家各自一条分支。
  * ------------------------------------------------------------------ */
 
-/** 事件来源：教材原文或自己补充，仅作来源标记 */
-export type EventSource = 'textbook' | 'user';
+/** 事件来源：教材原文、自己补充，或通过 Agent 接口添加，仅作来源标记 */
+export type EventSource = 'textbook' | 'user' | 'agent';
 
 /** 时间精度：年 / 月 / 日 / 区间 */
 export type TimePrecision = 'year' | 'month' | 'day' | 'range';

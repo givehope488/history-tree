@@ -1,0 +1,17 @@
+# 本地跑 wrangler pages dev 时读取这个文件。
+# 复制成 .dev.vars（不要提交），把值换成你自己的。
+LIVEBLOCKS_SECRET_KEY=sk_dev_xxxxxxxxxxxxxxxxxxxxxxxx
+
+# 至少配一种 Agent Token。
+# 管理员 Token（可选）：能访问所有房间，也能列出/创建房间。
+# 只想按房间发钥匙时，可以留空或删掉这一行。
+AGENT_API_TOKEN=change-me-to-a-long-random-string
+
+# 按房间发钥匙（推荐）：JSON，房间号 -> token 或 token 数组。
+# 房间号是网页地址 #/b/ 后面那串；只对该房间有效，不能列出/创建房间。
+# AGENT_ROOM_TOKENS={"abc123":"token-for-abc123","def456":["token-1","token-2"]}
+
+# 可选：限制 CORS 来源；不填默认 *
+# AGENT_ALLOWED_ORIGIN=https://your-site.pages.dev
+# 可选：设为 1 时 Agent 接口只读
+# AGENT_READONLY=1

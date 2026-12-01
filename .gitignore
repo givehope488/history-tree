@@ -8,6 +8,12 @@ demo-standalone.html
 # 环境变量：里面是 Liveblocks key，不要提交
 .env.local
 .env.*.local
+.dev.vars
+.dev.vars.local
+.wrangler/
+
+# 测试用的临时 bundle
+tools/.agent-bundle.mjs
 
 # 编辑器 / 系统
 .DS_Store

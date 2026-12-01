@@ -40,7 +40,12 @@ function DataMenu() {
 
   return (
     <div className="relative">
-      <button type="button" className="btn-ghost" onClick={() => setOpen((prev) => !prev)} aria-expanded={open}>
+      <button
+        type="button"
+        className="btn-ghost shrink-0 whitespace-nowrap px-2 text-[13px] sm:px-3 sm:text-sm"
+        onClick={() => setOpen((prev) => !prev)}
+        aria-expanded={open}
+      >
         数据 <span aria-hidden>{open ? '▴' : '▾'}</span>
       </button>
       {open ? (
@@ -48,27 +53,27 @@ function DataMenu() {
           <button
             type="button"
             aria-label="关闭数据菜单"
-            className="fixed inset-0 z-20 cursor-default"
+            className="fixed inset-0 z-20 cursor-default bg-ink-900/20 sm:bg-transparent"
             onClick={() => setOpen(false)}
           />
-          <div className="absolute right-0 z-30 mt-1 w-56 rounded-xl border border-ink-200 bg-white p-1.5 shadow-pop">
+          <div className="fixed inset-x-3 bottom-3 z-30 rounded-2xl border border-ink-200 bg-white p-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] shadow-pop sm:absolute sm:inset-auto sm:right-0 sm:top-full sm:mt-1 sm:w-56 sm:rounded-xl sm:pb-1.5">
             <button
               type="button"
-              className="w-full rounded-lg px-2 py-1.5 text-left text-sm hover:bg-ink-50"
+              className="w-full rounded-lg px-2 py-2 text-left text-sm hover:bg-ink-50 sm:py-1.5"
               onClick={exportJson}
             >
               导出 JSON（含全部节点与国家）
             </button>
             <button
               type="button"
-              className="w-full rounded-lg px-2 py-1.5 text-left text-sm hover:bg-ink-50"
+              className="w-full rounded-lg px-2 py-2 text-left text-sm hover:bg-ink-50 sm:py-1.5"
               onClick={() => fileRef.current?.click()}
             >
               导入 JSON（覆盖当前数据）
             </button>
             <button
               type="button"
-              className="w-full rounded-lg px-2 py-1.5 text-left text-sm text-red-700 hover:bg-red-50"
+              className="w-full rounded-lg px-2 py-2 text-left text-sm text-red-700 hover:bg-red-50 sm:py-1.5"
               onClick={() => {
                 setOpen(false);
                 requestResetData();
@@ -76,6 +81,15 @@ function DataMenu() {
             >
               恢复初始数据
             </button>
+            <a
+              href="/api/agent"
+              target="_blank"
+              rel="noreferrer"
+              className="block w-full rounded-lg px-2 py-2 text-left text-sm text-ink-700 hover:bg-ink-50 sm:py-1.5"
+              onClick={() => setOpen(false)}
+            >
+              Agent 接口说明 ↗
+            </a>
             <p className="mt-1 border-t border-ink-100 px-2 pt-1.5 text-[11px] leading-4 text-ink-400">
               {collaborative
                 ? '数据实时同步给同一链接里的所有人；建议定期导出 JSON 备份。'
@@ -101,29 +115,33 @@ export function TopBar() {
   const branchCount = state.countries.filter((country) => !country.isMain).length;
 
   return (
-    <header className="no-print sticky top-0 z-30 border-b border-ink-200 bg-white/95 backdrop-blur">
-      <div className="mx-auto flex w-full max-w-[1600px] flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 lg:px-8">
-        <div className="mr-auto min-w-0">
-          <h1 className="truncate font-serif text-[17px] font-bold leading-6 text-ink-900 lg:text-lg">
+    <header className="no-print sticky top-0 z-30 border-b border-ink-200 bg-white">
+      <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-1.5 px-2 py-2 sm:px-4 lg:flex-row lg:items-center lg:gap-3 lg:px-8 lg:py-2.5">
+        <div className="min-w-0 lg:mr-auto">
+          <h1 className="truncate font-serif text-[16px] font-bold leading-5 text-ink-900 lg:text-lg lg:leading-6">
             中国现代史（2012 至今）
           </h1>
           <p className="truncate text-[11px] leading-4 text-ink-500">
             《中国近现代史纲要》第十章 · 树状图 · {state.events.length} 个事件节点 · {branchCount} 条国家分支
-            {collaborative ? ' · 多人协同中' : ''}
+            <span className="hidden sm:inline">{collaborative ? ' · 多人协同中' : ''}</span>
           </p>
         </div>
 
-        <div className="relative flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1 sm:gap-1.5 lg:flex-nowrap">
           {collaborative ? <CollabBar /> : null}
-          <button type="button" className="btn-ghost" onClick={() => setBranchOpen(true)}>
-            ＋ 添加分支
+          <button
+            type="button"
+            className="btn-ghost shrink-0 whitespace-nowrap px-2 text-[13px] sm:px-3 sm:text-sm"
+            onClick={() => setBranchOpen(true)}
+          >
+            ＋<span className="hidden lg:inline"> 添加</span>分支
           </button>
           <button
             type="button"
-            className="btn-primary"
+            className="btn-primary shrink-0 whitespace-nowrap px-2 text-[13px] sm:px-3 sm:text-sm"
             onClick={() => dispatch({ type: 'open-form', form: { kind: 'create' } })}
           >
-            ＋ 添加节点
+            ＋<span className="hidden lg:inline"> 添加</span>节点
           </button>
           <DataMenu />
         </div>

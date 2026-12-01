@@ -6,14 +6,18 @@
 
 ## 前提：你要的是「静态托管」
 
-构建产物就是 4 个文件，**不需要服务器、不需要数据库**：
+构建产物是几个静态文件，**不需要服务器、不需要数据库**：
 
 ```
 dist/index.html
 dist/assets/index-xxxx.js        ← 应用本体
 dist/assets/index-xxxx.js.map    ← sourcemap（见「常见坑」第 4 条）
 dist/assets/index-xxxx.css
+dist/llms.txt                    ← 给 Agent 看的说明（可选）
 ```
+
+Agent 接口是另外的 Cloudflare Pages Functions（仓库根目录 `functions/`），
+不属于静态产物，但会跟同一个 Pages 项目一起部署。
 
 三件好事：
 
@@ -93,13 +97,58 @@ git push -u origin main
 
 ### 第 3 步（最关键）：配置环境变量
 
-在同一个页面往下找 **Environment variables**（有的界面叫 "Advanced" 里展开），加一条：
+在同一个页面往下找 **Environment variables**（有的界面叫 "Advanced" 里展开），加这几条：
 
-| 名称 | 值 |
-|---|---|
-| `VITE_LIVEBLOCKS_PUBLIC_KEY` | `pk_dev_...`（从 `.env.local` 里整串复制） |
+| 名称 | 值 | 说明 |
+|---|---|---|
+| `VITE_LIVEBLOCKS_PUBLIC_KEY` | `pk_dev_...`（从 `.env.local` 里整串复制） | 前端协同连接用 |
+| `LIVEBLOCKS_SECRET_KEY` | `sk_dev_...`（Liveblocks 后台 → API keys） | **只给 Pages Functions 用**，不是 `VITE_` 变量 |
+| `AGENT_ROOM_TOKENS` | 推荐：JSON，例如 `{"房间号":"token"}` | 按房间发钥匙，只对对应房间有效 |
+| `AGENT_API_TOKEN` | 可选：自己生成的一长串随机字符 | 管理员 Token，能访问所有房间并列出/创建房间 |
+| `AGENT_ALLOWED_ORIGIN` | 可选，例如 `https://你的域名` | 不填默认 `*` |
+| `AGENT_READONLY` | 可选，填 `1` 表示只读 | 不填表示可写 |
 
 **Production 和 Preview 两个环境都勾上**，然后保存并部署。
+
+> ⚠️ `LIVEBLOCKS_SECRET_KEY` 绝对不能写成 `VITE_LIVEBLOCKS_SECRET_KEY`，
+> 也不能放进 `.env.local`——Vite 会把 `VITE_` 开头的变量打进前端产物。
+> 它只属于 Cloudflare 环境变量（本地开发放 `.dev.vars`，已被 `.gitignore`）。
+
+**至少配一种 Agent Token**：只给一个房间用就配 `AGENT_ROOM_TOKENS`；要管理所有房间再配 `AGENT_API_TOKEN`。
+
+生成 Token 的两种方式（任选）：
+
+```bash
+# macOS / Linux / Git Bash
+openssl rand -hex 32
+
+# Node
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
+按房间发钥匙示例（房间号是网页 `#/b/` 后面那串）：
+
+```text
+AGENT_ROOM_TOKENS={"abc123":"token-for-abc123","def456":["old-token","new-token"]}
+```
+
+只配 `AGENT_ROOM_TOKENS` 时，房间 Token 不能 `GET/POST /rooms`；列房间、建房间要用管理员 Token
+或在网页端操作。两种都配也可以，管理员 Token 仍能访问所有房间。
+
+### 第 3.5 步：确认 Pages Functions 会被部署
+
+仓库根目录的 `functions/` 会被 Cloudflare Pages 自动识别，部署后提供 `/api/agent/*`。
+**不需要改构建命令**，仍然是 `npm run build`、输出目录 `dist`。
+第一次部署完成后打开：
+
+```
+https://<项目名>.pages.dev/api/agent/health
+```
+
+应该看到 `configured.liveblocksSecretKey` 为 `true`，并且 `configured.agentToken` 为 `true`
+或 `configured.roomTokens` 大于 0；`ok` 应为 `true`。
+如果这里 404，说明当前平台不是 Cloudflare Pages（或 Functions 目录没被识别）；
+如果 500 且提示 `MISSING_CONFIG` / `INVALID_CONFIG`，回去检查环境变量。
 
 ### 第 4 步：拿到地址
 
@@ -116,6 +165,11 @@ git push -u origin main
 
 三个平台都要注意同一件事：**环境变量里必须加 `VITE_LIVEBLOCKS_PUBLIC_KEY`**。
 
+> ⚠️ **Agent 接口只跟 Cloudflare Pages Functions 一起工作。**
+> Netlify / Vercel / GitHub Pages 只会部署静态站点，`/api/agent/*` 不存在。
+> 如果既要换平台又要 Agent 接口，需要把 `functions/` 改造成对应平台的 Serverless Function
+> （逻辑可以直接复用 `functions/_lib`）。
+
 ---
 
 ## 四、部署后自检清单
@@ -129,8 +183,18 @@ git push -u origin main
 4. 把那个链接**用手机（用流量，不用 WiFi）或另一台电脑打开**，两边各改一下，
    确认能看到对方的改动、顶栏显示「在线 2」
 5. 刷新页面，内容还在
+6. **手机验收**：顶栏按钮是横向文字（不是竖排）；图打开时主干在屏幕中间；
+   点节点弹出底部详情抽屉；双指捏合能缩放，`− / ＋ / 全宽 / 居中` 都能用。
+7. **Agent 验收**：
 
-第 4 步是真正的验收——它同时验证了托管、HTTPS、Liveblocks 连接三件事。
+```bash
+curl https://<项目名>.pages.dev/api/agent/health
+
+curl -H "Authorization: Bearer $AGENT_API_TOKEN" \
+  https://<项目名>.pages.dev/api/agent/rooms/<roomId>/snapshot?format=markdown
+```
+
+第 4 步是协同的验收；第 6 步是手机端验收；第 7 步同时验证 Functions、secret key 和 token。
 
 ---
 
@@ -205,6 +269,19 @@ Please update the Vite version to at least "6.0.0" and try again.
   `@vitejs/plugin-react@4.7.0` 只支持到 Vite 7，升 8 必须同时升 plugin-react 到 6.x，
   会额外引入 `oxc-transform-react`、`@rolldown/plugin-babel`、`babel-plugin-react-compiler` 三个 peer 依赖。
 
+### 7. `/api/agent` 返回 404
+
+- 当前托管平台不是 Cloudflare Pages（或没有开启 Functions）。GitHub Pages / 纯静态空间没有这个接口。
+- 仓库根目录的 `functions/` 没被推上去，或者部署的不是最新 commit。
+- 访问的是 `/api/agent/`（带尾斜杠）也应该可以；如果还是 404，先看 `/api/agent/health`。
+
+### 8. `/api/agent/health` 显示 configured 为 false / 500
+
+- `LIVEBLOCKS_SECRET_KEY` 没配，或者 `AGENT_API_TOKEN` 和 `AGENT_ROOM_TOKENS` 都没配。
+- `AGENT_ROOM_TOKENS` 不是合法 JSON，或写成了数组/字符串而不是对象。
+- 把 secret key 写成了 `VITE_LIVEBLOCKS_SECRET_KEY`——它会被打进前端，等于泄露；删掉重建。
+- 改了环境变量不会自动重构建，需要手动触发一次部署。
+
 ---
 
 ## 六、以后怎么更新内容
@@ -223,9 +300,90 @@ Please update the Vite version to at least "6.0.0" and try again.
 点「＋ 添加节点」加的事件会**立即同步给同房间的所有人**，不需要重新部署。
 日常补充内容用这个更直接。
 
+**方式三：Agent / 脚本通过 `/api/agent` 写**
+
+适合批量补世界事件、或让 AI 读完整棵树再补缺。前提是已经按第 3 步配好
+`LIVEBLOCKS_SECRET_KEY` 和至少一种 Agent Token，并且部署在 Cloudflare Pages（有 Functions）。
+
+```bash
+# 管理员 Token 用 $AGENT_API_TOKEN；按房间发钥匙时换成该房间的 token
+curl -X POST -H "Authorization: Bearer $AGENT_API_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"title":"示例事件","countryId":"china","time":"2012-11-08","detail":"用 Markdown 写详情"}' \
+  "https://<项目名>.pages.dev/api/agent/rooms/<roomId>/events"
+```
+
+Agent 写入的事件会标记 `source: "agent"`，网页端显示紫色「Agent」徽标；
+走的是 Yjs 增量合并，和正在编辑的同学不会互相覆盖。
+
 ---
 
-## 七、不想部署？局域网方案
+## 七、Agent 接口（Pages Functions）
+
+### 它是什么
+
+`functions/` 目录会被 Cloudflare Pages 自动编译成 `/api/agent/*`：
+
+- 用 Liveblocks **secret key** 调官方 REST 的 Yjs 接口
+  （`GET /v2/rooms/:id/ydoc-binary` 读、`PUT /v2/rooms/:id/ydoc` 写增量）。
+- 写入只发送本次新增的 Yjs 结构，所以和浏览器实时协同兼容。
+- 鉴权独立于网页端匿名链接：`AGENT_API_TOKEN` 是管理员，`AGENT_ROOM_TOKENS` 按房间发钥匙。
+
+### 本地怎么跑
+
+`npm run dev` 只启动 Vite，**不包含** Functions。要连 Functions 一起跑：
+
+```bash
+cp .dev.vars.example .dev.vars
+# 编辑 .dev.vars，填 LIVEBLOCKS_SECRET_KEY=sk_... 和至少一种 Agent Token
+npm run build
+npx wrangler pages dev dist
+```
+
+`.dev.vars` 已在 `.gitignore`，不会提交。`wrangler` 首次会提示安装，按提示 `y` 即可。
+
+### 端点速查
+
+| 方法 | 路径 | 作用 |
+|---|---|---|
+| GET | `/api/agent` | 自描述（公开） |
+| GET | `/api/agent/health` | 配置检查（公开） |
+| GET | `/api/agent/openapi.json` | OpenAPI 3.1（公开） |
+| GET | `/api/agent/llms.txt` | 给 LLM 的说明（公开） |
+| GET | `/api/agent/rooms` | 房间列表 |
+| POST | `/api/agent/rooms` | 创建房间 |
+| GET | `/api/agent/rooms/{roomId}/snapshot` | 完整快照；`?format=markdown` |
+| GET | `/api/agent/rooms/{roomId}/markdown` | Markdown 视图 |
+| GET/POST | `/api/agent/rooms/{roomId}/events` | 搜索 / 新增 |
+| POST | `/api/agent/rooms/{roomId}/events/batch` | 批量新增（≤50） |
+| GET/PATCH/DELETE | `/api/agent/rooms/{roomId}/events/{eventId}` | 读取 / 修改 / 软删除 |
+| GET/POST | `/api/agent/rooms/{roomId}/countries` | 国家分支 |
+| GET/PATCH/DELETE | `/api/agent/rooms/{roomId}/countries/{countryId}` | 单个分支 |
+| POST | `/api/agent/rooms/{roomId}/seed` | 写入教材骨架（可 `force`） |
+
+### 测试
+
+```bash
+npm run test:agent
+```
+
+不需要网络：测试脚本用内存里的 `Y.Doc` 模拟 Liveblocks 的
+`ydoc-binary` / `ydoc` 接口，覆盖鉴权、按房间 Token、读写、批量、并发合并、软删除、教材骨架等 15 组场景。
+
+### 安全
+
+- `AGENT_API_TOKEN` 是管理员，对所有房间都有写权限；泄露影响整站。生成 32 字节随机串，只放服务端。
+- 更安全的做法是用 `AGENT_ROOM_TOKENS` 按房间发钥匙：每个人只拿到自己房间的 Token，
+  泄露只影响一个房间。同一房间可以配多个 Token，方便先加新再删旧。
+- 要停用某人的房间 Token，改 `AGENT_ROOM_TOKENS` 并重新部署即可；管理员 Token 不受影响。
+- `LIVEBLOCKS_SECRET_KEY` 权限更大，**绝不能**出现在前端产物或仓库里。
+- CORS 默认 `*`，真正的门是 Bearer Token；生产建议配 `AGENT_ALLOWED_ORIGIN`。
+- 建议在 Cloudflare 后台对 `/api/agent/*` 加一条速率限制规则。
+- 想临时只读：把 `AGENT_READONLY` 设为 `1` 再重新部署。
+
+---
+
+## 八、不想部署？局域网方案
 
 如果只是**同一个教室、同一个 WiFi** 用，不需要任何托管服务：
 

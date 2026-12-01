@@ -44,7 +44,7 @@ export function ConfirmDialog() {
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center p-4 sm:items-center" role="alertdialog" aria-modal="true">
       <button type="button" aria-label="取消" className="absolute inset-0 bg-ink-900/40" onClick={cancel} />
-      <div className="relative w-full max-w-md rounded-2xl border border-ink-200 bg-white p-4 shadow-pop">
+      <div className="relative max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-ink-200 bg-white p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-pop sm:pb-4">
         <h2 className="text-base font-bold text-ink-900">{request.title}</h2>
         {request.description ? (
           <p className="mt-1.5 text-sm leading-6 text-ink-600">{request.description}</p>

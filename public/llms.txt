@@ -1,0 +1,33 @@
+# 历史事件树状图 · Agent API
+
+本站在同一个 Cloudflare Pages 项目里提供 `/api/agent/*` REST 接口，
+供 Agent / 自动化脚本读取和写入历史事件树。数据与网页端实时协同。
+
+- API 自描述：`/api/agent`
+- OpenAPI 3.1：`/api/agent/openapi.json`
+- 人类可读说明：`/api/agent/llms.txt`
+- 健康检查：`/api/agent/health`
+
+鉴权：`Authorization: Bearer <token>`
+
+- 管理员 `AGENT_API_TOKEN`：能访问所有房间，也能列出/创建房间。
+- 房间 Token：服务端 `AGENT_ROOM_TOKENS` 里配置的、对应某个房间的 Token，只能访问那个房间。
+
+房间号：网页地址 `#/b/` 后面的那串字符。房间 Token 只对它对应的房间号有效。
+
+常用的只读入口：
+- `GET /api/agent/rooms/<roomId>/snapshot`  
+  与网页端「导出 JSON」同构的完整数据。
+- `GET /api/agent/rooms/<roomId>/snapshot?format=markdown`  
+  按时间分组的 Markdown，适合直接喂给 LLM。
+- `GET /api/agent/rooms/<roomId>/events?q=关键词&countryId=china&limit=20`
+
+写入入口：
+- `POST /api/agent/rooms/<roomId>/events`
+- `PATCH /api/agent/rooms/<roomId>/events/<eventId>`
+- `DELETE /api/agent/rooms/<roomId>/events/<eventId>`
+- `POST /api/agent/rooms/<roomId>/events/batch`（一次最多 50 条）
+- `GET/POST /api/agent/rooms/<roomId>/countries`
+
+注意：Agent 写入的事件会标记为 `source: "agent"`，网页端显示「Agent」徽标；
+修改或删除自己写入的事件不需要额外权限，和网页端共用同一套软删除墓碑。

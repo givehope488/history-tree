@@ -5,11 +5,9 @@ import type { Country, TimelineEvent } from '../types';
 
 export function SourceBadge({ source }: { source: TimelineEvent['source'] }) {
   if (!source) return null;
-  return source === 'textbook' ? (
-    <span className="chip-textbook shrink-0">教材</span>
-  ) : (
-    <span className="chip-user shrink-0">补充</span>
-  );
+  if (source === 'textbook') return <span className="chip-textbook shrink-0">教材</span>;
+  if (source === 'agent') return <span className="chip-agent shrink-0">Agent</span>;
+  return <span className="chip-user shrink-0">补充</span>;
 }
 
 /** 国家标签：颜色与所属分支一致 */
@@ -43,7 +41,7 @@ export function Toast({ message, tone }: { message: string; tone: 'info' | 'succ
         ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
         : 'border-ink-200 bg-white text-ink-700';
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-4 z-50 flex justify-center px-4">
+    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-50 flex justify-center px-4">
       <div className={`pointer-events-auto max-w-[92vw] rounded-xl border px-4 py-2.5 text-sm shadow-pop ${cls}`}>
         {message}
       </div>

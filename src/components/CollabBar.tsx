@@ -44,7 +44,7 @@ function NicknameDialog({ current, onDone }: { current: string; onDone: (name: s
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center p-4 sm:items-center" role="dialog" aria-modal="true">
       <div className="absolute inset-0 bg-ink-900/40" />
-      <div className="relative w-full max-w-sm rounded-2xl border border-ink-200 bg-white p-4 shadow-pop">
+      <div className="relative w-full max-w-sm rounded-2xl border border-ink-200 bg-white p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-pop sm:pb-4 max-h-[90dvh] overflow-y-auto">
         <h2 className="text-base font-bold text-ink-900">{current ? '改个名字' : '先取个名字'}</h2>
         <p className="mt-1.5 text-sm leading-6 text-ink-600">
           别人会看到这个名字，用来分辨是谁在改。只存在你自己的浏览器里，随时可以重填。
@@ -61,7 +61,19 @@ function NicknameDialog({ current, onDone }: { current: string; onDone: (name: s
           }}
         />
         <div className="mt-4 flex justify-end gap-2">
-          <button type="button" className="btn-ghost" onClick={() => onDone(current || '匿名同学')}>
+          <button
+            type="button"
+            className="btn-ghost"
+            onClick={() => {
+              if (current) {
+                onDone(current);
+                return;
+              }
+              // 「先用默认名」也要落盘，否则每次刷新都会再弹一次
+              saveNickname('匿名同学');
+              onDone('匿名同学');
+            }}
+          >
             {current ? '取消' : '先用默认名'}
           </button>
           <button type="button" className="btn-primary" onClick={submit}>
@@ -95,7 +107,7 @@ function PassDialog({ onClose }: { onClose: () => void }) {
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center p-4 sm:items-center" role="dialog" aria-modal="true">
       <button type="button" aria-label="关闭" className="absolute inset-0 bg-ink-900/40" onClick={onClose} />
-      <div className="relative w-full max-w-md rounded-2xl border border-ink-200 bg-white p-4 shadow-pop">
+      <div className="relative w-full max-w-md rounded-2xl border border-ink-200 bg-white p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-pop sm:pb-4 max-h-[90dvh] overflow-y-auto">
         <h2 className="text-base font-bold text-ink-900">{hasClearPass ? '修改 / 取消清空口令' : '设置清空口令'}</h2>
         <p className="mt-1.5 text-sm leading-6 text-ink-600">
           设了之后，「恢复初始数据」和「导入 JSON 覆盖」都要先输口令，防止有人手滑把整块板子清掉。
@@ -182,7 +194,7 @@ export function CollabBar() {
       <div className="flex items-center gap-1.5">
         <button
           type="button"
-          className="btn-ghost"
+          className="btn-ghost shrink-0 whitespace-nowrap px-2 text-[13px] sm:px-3 sm:text-sm"
           onClick={() => setShowMembers((prev) => !prev)}
           title={`${onlineCount} 人在线 · ${statusText}`}
         >
@@ -198,8 +210,19 @@ export function CollabBar() {
           </span>
         </button>
 
-        <button type="button" className="btn-ghost" onClick={() => void copyLink()}>
-          {copied ? '已复制 ✓' : '复制链接'}
+        <button
+          type="button"
+          className="btn-ghost shrink-0 whitespace-nowrap px-2 text-[13px] sm:px-3 sm:text-sm"
+          onClick={() => void copyLink()}
+        >
+          {copied ? (
+            '已复制 ✓'
+          ) : (
+            <>
+              <span className="sm:hidden">链接</span>
+              <span className="hidden sm:inline">复制链接</span>
+            </>
+          )}
         </button>
 
         {showMembers ? (
@@ -207,10 +230,10 @@ export function CollabBar() {
             <button
               type="button"
               aria-label="关闭成员列表"
-              className="fixed inset-0 z-20 cursor-default"
+              className="fixed inset-0 z-40 cursor-default bg-ink-900/20 sm:bg-transparent"
               onClick={() => setShowMembers(false)}
             />
-            <div className="absolute right-0 top-full z-30 mt-1 w-64 rounded-xl border border-ink-200 bg-white p-2 shadow-pop">
+            <div className="fixed inset-x-3 bottom-3 z-50 max-h-[80dvh] overflow-y-auto rounded-2xl border border-ink-200 bg-white p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-pop sm:absolute sm:inset-auto sm:right-0 sm:top-full sm:mt-1 sm:max-h-none sm:w-64 sm:overflow-visible sm:rounded-xl sm:p-2 sm:pb-2">
               <p className="px-1 pb-1.5 text-[11px] text-ink-400">
                 {statusText} · 房间 <span className="font-mono text-ink-500">{roomId.slice(0, 8)}</span>
               </p>
@@ -296,7 +319,7 @@ export function CollabBar() {
       {confirmNewRoom ? (
         <div className="fixed inset-0 z-50 flex items-end justify-center p-4 sm:items-center" role="alertdialog" aria-modal="true">
           <button type="button" aria-label="取消" className="absolute inset-0 bg-ink-900/40" onClick={() => setConfirmNewRoom(false)} />
-          <div className="relative w-full max-w-md rounded-2xl border border-ink-200 bg-white p-4 shadow-pop">
+          <div className="relative max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-ink-200 bg-white p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-pop sm:pb-4">
             <h2 className="text-base font-bold text-ink-900">新建一个房间？</h2>
             <p className="mt-1.5 text-sm leading-6 text-ink-600">
               会开一个新房间，并<strong>把当前这块板子的内容复制过去</strong>

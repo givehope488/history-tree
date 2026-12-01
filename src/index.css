@@ -10,7 +10,13 @@
   html,
   body,
   #root {
-    height: 100%;
+    min-height: 100%;
+  }
+
+  html {
+    /* iOS 横屏/窄屏时不要自行放大正文 */
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
   }
 
   body {
@@ -69,6 +75,9 @@
   }
   .chip-user {
     @apply chip bg-ink-100 text-ink-600 ring-1 ring-inset ring-ink-200;
+  }
+  .chip-agent {
+    @apply chip bg-violet-50 text-violet-700 ring-1 ring-inset ring-violet-200;
   }
   .chip-country {
     @apply chip bg-white text-ink-600 ring-1 ring-inset ring-ink-200;
@@ -137,6 +146,31 @@
   .no-tap-highlight {
     -webkit-tap-highlight-color: transparent;
   }
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  /* 手机上保证按钮有足够的点击高度，但不至于把顶栏撑爆 */
+  .btn {
+    min-height: 36px;
+  }
+}
+
+/*
+ * Liveblocks 免费版徽标是 fixed + z-index:9999，会盖住底部抽屉的按钮。
+ * 把它压到普通内容之上、顶栏和所有弹层之下：页面正常显示，弹层打开时被盖住。
+ */
+#liveblocks-badge {
+  z-index: 29 !important;
 }
 
 @media print {

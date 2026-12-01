@@ -49,7 +49,7 @@ export function BranchForm({ open, onClose }: Props) {
   return (
     <div className="fixed inset-0 z-40 flex items-end justify-center p-4 sm:items-center" role="dialog" aria-modal="true" aria-label="添加分支">
       <button type="button" aria-label="取消" className="absolute inset-0 bg-ink-900/40" onClick={onClose} />
-      <div className="relative w-full max-w-md rounded-2xl border border-ink-200 bg-white p-4 shadow-pop">
+      <div className="relative max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-ink-200 bg-white p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-pop sm:pb-4">
         <div className="mb-3 flex items-start gap-2">
           <div className="min-w-0 flex-1">
             <h2 className="text-base font-bold text-ink-900">添加分支</h2>

@@ -39,6 +39,100 @@ npm run preview    # 本地预览构建产物
 打开后地址栏会自动变成 `.../#/b/<一串随机房间号>`，这就是**这个协作房间的地址**。
 浏览器会记住它，下次打开应用会回到同一个房间。
 
+## 手机端
+
+手机打开现在默认**把主干放到屏幕中间**，节点胶囊上直接显示日期；不再只看到左边日期和右边零星节点。
+
+- **双指捏合**：画布自己接管双指手势（不依赖浏览器缩放，微信内置浏览器也能用）；
+  单指拖动仍然是原生滚动，横向看分支、纵向看时间。
+- **缩放控制**：图例下方有 `− / 百分比 / ＋ / 全宽 / 居中`。
+  `全宽` 把整张图缩到刚好放下宽度（用来先看全局），`100%` 回到可读大小。
+  桌面端也支持 `Ctrl/⌘ + 滚轮`。
+- **详情**：手机上点节点会从底部弹出详情抽屉（桌面端仍是节点旁的卡片）；
+  添加/编辑/分支/口令等弹层也都改成了底部抽屉，并给系统手势条留了安全区。
+- **顶栏**：手机上用短标签（`＋节点`、`＋分支`、`链接`），按钮不再被挤成竖排文字。
+- **缩放**：`index.html` 明确写了 `maximum-scale=5, user-scalable=yes, viewport-fit=cover`，
+  浏览器允许整页缩放；在画布上双指捏合则是缩放树本身。
+
+## Agent 接口（`/api/agent`）
+
+在同一个 Cloudflare Pages 项目里加了 `functions/`，部署后自动出现 `/api/agent/*`。
+它用 Liveblocks **secret key** 通过官方 REST 读写房间的 Yjs 文档，和浏览器多人协同完全兼容。
+
+- 自描述：`GET /api/agent`
+- OpenAPI 3.1：`GET /api/agent/openapi.json`
+- 人类/LLM 可读：`GET /api/agent/llms.txt`，站点根目录也有 `/llms.txt`
+- 健康检查：`GET /api/agent/health`（不需要 Token）
+
+鉴权：`Authorization: Bearer <token>`。两种发法：
+
+- `AGENT_API_TOKEN`：管理员 Token，能访问所有房间，也能 `GET/POST /rooms`；
+- `AGENT_ROOM_TOKENS`：按房间发钥匙，JSON 形如 `{"房间号":"token"}`，只对对应房间有效，不能列出/创建房间。
+
+房间号就是网页链接 `#/b/` 后面那串。
+
+| 方法 | 路径 | 作用 |
+|---|---|---|
+| GET | `/rooms` | 列出房间 |
+| POST | `/rooms` | 创建房间（可指定 id） |
+| GET | `/rooms/{roomId}` | 摘要（数量、分支、播种状态） |
+| GET | `/rooms/{roomId}/snapshot` | 完整快照；`?format=markdown` 出 Markdown |
+| GET | `/rooms/{roomId}/markdown` | 按时间分组的 Markdown |
+| GET | `/rooms/{roomId}/events` | 搜索：`q` / `countryId` / `tag` / `from` / `to` / `limit` / `offset` |
+| POST | `/rooms/{roomId}/events` | 新增事件 |
+| POST | `/rooms/{roomId}/events/batch` | 批量新增（≤50，任一条失败整批不写） |
+| GET/PATCH/DELETE | `/rooms/{roomId}/events/{eventId}` | 读取 / 只改传入字段 / 软删除 |
+| GET/POST | `/rooms/{roomId}/countries` | 国家分支 |
+| GET/PATCH/DELETE | `/rooms/{roomId}/countries/{countryId}` | 单个分支；删除会连带其事件 |
+| POST | `/rooms/{roomId}/seed` | 写入教材骨架（已有内容需 `{"force":true}`） |
+
+几个约定：
+
+- **事件时间**可以写字符串 `"2012-11-08"`，也可以写对象 `{start,end,precision,display}`；
+  服务端用和网页端同一套 `normalizeTime` 补 `display`、校验格式。
+- **`countryId` 可以填 id 或名称**（`china` / `中国` 都行）。
+- **PATCH 只写传入的字段**，不会覆盖别人同时改的其他字段；`detail/links/tags` 传 `null` 表示清空。
+- Agent 新增的事件 `source` 是 `"agent"`，网页端会显示紫色「Agent」徽标。
+- 删除是**软删除墓碑**，GET 默认过滤；`?includeDeleted=1` 可以看到。
+- 空房间由 Agent 写入第一条内容时会把 `meta.seeded` 置为 true，网页端不会再自动灌教材骨架；
+  想初始化教材骨架请显式 `POST /rooms/{roomId}/seed`。
+- 写入走 Yjs **增量 update**，两个 Agent 同时从同一份文档出发也不会互相覆盖。
+
+环境变量（在 Cloudflare Pages 后台配，不要提交到仓库）：
+
+| 名称 | 用途 |
+|---|---|
+| `LIVEBLOCKS_SECRET_KEY` | Liveblocks 后台的 `sk_...`，只给 Functions 用 |
+| `AGENT_API_TOKEN` | 可选的管理员 Token；能访问所有房间并列出/创建房间 |
+| `AGENT_ROOM_TOKENS` | 推荐；JSON 映射房间号→token，只对对应房间有效。值可以是字符串或字符串数组 |
+| `AGENT_ALLOWED_ORIGIN` | 可选，CORS 来源，默认 `*`；多个用逗号分隔 |
+| `AGENT_READONLY` | 可选，设为 `1` 时只允许读（全局） |
+
+按房间发钥匙的写法：
+
+```text
+AGENT_ROOM_TOKENS={"abc123":"token-for-abc123","def456":["old-token","new-token"]}
+```
+
+一个人只知道自己房间的 token；要停用某人，删掉或换掉那个房间的 token 即可。
+同一房间配成数组时，可以先把新 token 加进去、客户端换好后再删旧 token，避免中断。
+`AGENT_API_TOKEN` 和 `AGENT_ROOM_TOKENS` 可以同时配；管理员 Token 仍能访问所有房间。
+
+> 房间 Token 只能访问 `/rooms/{roomId}/...`；`GET/POST /rooms`（列房间、建房间）
+> 只认管理员 Token，或者在网页端操作。
+
+本地调试：
+
+```bash
+cp .dev.vars.example .dev.vars   # 填上 sk_... 和至少一种 Agent Token（.dev.vars 已被 gitignore）
+npm run build
+npx wrangler pages dev dist      # 站点 + /api/agent 一起跑
+npm run test:agent               # 不需要网络：用内存 Y.Doc 模拟 Liveblocks 跑整套读写测试
+```
+
+> **secret key 不是 `VITE_` 变量**，不要写进 `.env.local`；那样会被打进前端产物。
+> 它只应存在于 Cloudflare 环境变量和本地的 `.dev.vars` 里。
+
 ## 多人协同
 
 ### 它是怎么工作的
@@ -165,10 +259,13 @@ src/
    ├─ time.ts                  normalizeTime / timeKey / toSortable / toDayNumber / formatDisplay
    ├─ markdown.tsx             轻量 Markdown 渲染（输出 React 节点，不用 innerHTML）
    ├─ storage.ts               localStorage 读写、JSON 导入导出、任意 JSON 的清洗守卫
+   ├─ useMediaQuery.ts         手机/桌面断点查询（详情抽屉、紧凑节点用）
    └─ id.ts                    无依赖 id 生成
 └─ components/
-   ├─ TreeDiagram.tsx          主图：SVG 画主干/分支/水平线/接入曲线，HTML 放节点
-   ├─ TreeNode.tsx             单个事件节点（胶囊 + 展开的详情卡）
+   ├─ TreeDiagram.tsx          主图：SVG 画主干/分支/水平线/接入曲线；缩放/平移/居中
+   ├─ TreeNode.tsx             单个事件节点（胶囊；桌面展开详情卡，手机只留胶囊）
+   ├─ EventDetail.tsx          详情正文（桌面卡片与手机抽屉共用）
+   ├─ MobileEventSheet.tsx     手机端事件详情底部抽屉
    ├─ TopBar.tsx               标题、＋添加分支、＋添加节点、数据菜单
    ├─ CollabBar.tsx            昵称、在线成员、「正在编辑」、复制链接、清空口令
    ├─ BranchForm.tsx           新建国家分支（名称 / 左侧还是右侧 / 颜色）
@@ -176,8 +273,15 @@ src/
    ├─ CountrySelect.tsx        可搜索、可新建的国家选择器
    ├─ ConfirmDialog.tsx        二次确认（可选要求输入清空口令）
    └─ ui.tsx                   标签、提示条、空状态
+functions/                    Cloudflare Pages Functions（部署后变成 /api/agent/*）
+├─ _lib/                      鉴权、Liveblocks REST、Yjs 读写、校验、Markdown、OpenAPI
+└─ api/agent/[[path]].ts      Agent REST 路由
+public/
+└─ llms.txt                   站点根目录的 Agent 说明
 tools/
-└─ build-standalone.mjs        把 dist/ 变成可双击的 demo-standalone.html（只用 Node 内置模块）
+├─ build-standalone.mjs        把 dist/ 变成可双击的 demo-standalone.html（只用 Node 内置模块）
+└─ test-agent-api.mjs          用内存 Y.Doc 模拟 Liveblocks 的 Agent API 测试
+.dev.vars.example              本地 wrangler pages dev 的环境变量样例（复制成 .dev.vars）
 ```
 
 ## 数据与规则要点
@@ -250,6 +354,16 @@ npm run build:standalone      # → demo-standalone.html
 - 本地快照只是「连接期间的占位」「房间被清空时的恢复源」「新房间的种子」，
   **不是完整备份**；真正的数据在房间（服务器）里。
 - 快照是**整块覆盖**的，只保留最近一份，没有历史版本。
+- **Agent API 依赖 Cloudflare Pages Functions**：部署在纯静态平台（GitHub Pages 等）时 `/api/agent/*` 不存在。
+  它还需要 `LIVEBLOCKS_SECRET_KEY`（不是 public key），以及至少一种 Agent Token
+  （`AGENT_ROOM_TOKENS` 或 `AGENT_API_TOKEN`）。
+- **管理员 Token 对所有房间都有写权限**，泄露等于拿到整站编辑权限；按房间发钥匙时，
+  每个人只拿到自己房间的 Token，泄露只影响一个房间。两种 Token 都只放服务端，定期轮换。
+  CORS 默认 `*`，真正的门是 Bearer Token；生产环境建议配 `AGENT_ALLOWED_ORIGIN`，
+  并在 Cloudflare 对 `/api/agent/*` 加一条速率限制。
+- 手机端双指缩放用原生触摸事件接管；桌面用按钮或 `Ctrl/⌘ + 滚轮`。
+- Liveblocks 免费版徽标（`#liveblocks-badge`）被 CSS 压到普通弹层之下，避免盖住按钮；
+  如果 Liveblocks 以后改了徽标 id，需要同步调整 `src/index.css`。
 - 开发模式下可以在控制台用 `window.__collab` 查看共享文档和同步状态（`__collab.doc` / `__collab.provider`）。
 
 ## 开发文档
@@ -257,3 +371,12 @@ npm run build:standalone      # → demo-standalone.html
 - **[DEPLOY.md](./DEPLOY.md)** —— 部署到公网的推荐方案与详细步骤（怎么配环境变量、常见坑）
 - **[DEVLOG.md](./DEVLOG.md)** —— 开发过程、当前进度、待办与交接说明
 - **[DEPENDENCIES.md](./DEPENDENCIES.md)** —— 依赖版本清单
+
+常用命令：
+
+```bash
+npm run dev          # 前端本地开发（不包含 /api/agent）
+npm run typecheck    # src + functions 的 TypeScript 检查
+npm run build        # 生产构建
+npm run test:agent   # Agent API 的内存 Liveblocks 模拟测试
+```

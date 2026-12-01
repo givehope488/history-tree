@@ -8,7 +8,7 @@ import { Toast } from './components/ui';
 function Footer() {
   const { collaborative } = useStore();
   return (
-    <footer className="no-print mx-auto w-full max-w-[1600px] px-4 pb-10 pt-6 text-center text-[11px] leading-5 text-ink-400 lg:px-8">
+    <footer className="no-print mx-auto w-full max-w-[1600px] px-4 pb-20 pt-6 text-center text-[11px] leading-5 text-ink-400 sm:pb-10 lg:px-8">
       <p>
         教材内容取自《中国近现代史纲要》(2023年版) 第十章；中国为主干，其他国家为分支，同一时间的事件在同一水平线上。
       </p>

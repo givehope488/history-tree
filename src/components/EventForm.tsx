@@ -345,7 +345,7 @@ export function EventForm({ form, variant }: Props) {
     <div className="fixed inset-0 z-40" role="dialog" aria-modal="true" aria-label={editing ? '编辑节点' : '添加节点'}>
       <button type="button" aria-label="关闭" className="absolute inset-0 bg-ink-900/30 backdrop-blur-[1px]" onClick={close} />
       <div className="pointer-events-none absolute inset-0 flex items-end justify-center lg:items-center">
-        <div className="pointer-events-auto max-h-[90vh] w-full overflow-y-auto rounded-t-2xl bg-white shadow-pop animate-drawer-in lg:max-h-[88vh] lg:w-[620px] lg:rounded-2xl">
+        <div className="pointer-events-auto max-h-[92dvh] w-full overflow-y-auto overscroll-contain rounded-t-2xl bg-white pb-safe shadow-pop animate-drawer-in lg:max-h-[88vh] lg:w-[620px] lg:rounded-2xl lg:pb-0">
           {body}
         </div>
       </div>

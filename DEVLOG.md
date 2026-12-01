@@ -4,7 +4,61 @@
 > 面向开发，讲「现在到哪了、为什么这么做、接下来做什么」。
 > 面向使用者的说明在 [README.md](./README.md)。
 
-最后更新：2026-10-24
+最后更新：2026-12-01
+
+---
+
+## 0. 最近一次改动（2026-12-01）：按房间发 Agent Token
+
+- 新增 `AGENT_ROOM_TOKENS`：JSON 映射 `{"房间号":"token"}`，值也可以是 token 数组，方便轮换。
+- 房间 Token 只能访问自己那个房间；`/rooms` 列表和创建只认管理员 `AGENT_API_TOKEN`。
+- `AGENT_API_TOKEN` 保留为**可选管理员**：能访问所有房间，也能列/建房间。
+- 两者都没配时返回 500 `MISSING_CONFIG`；`AGENT_ROOM_TOKENS` 格式错误返回 500 `INVALID_CONFIG`，
+  失败关闭，不会误放行。
+- `/api/agent/health` 增加 `configured.roomTokens` 和 `roomTokensValid`。
+- 测试增加到 15 组：房间 Token 读写、跨房间越权、token 数组、管理员、房间 Token 不能列房间、坏配置。
+- API 版本升到 `1.1.0`。
+
+**部署变化**：不再强制 `AGENT_API_TOKEN`。只给一个房间用就配 `AGENT_ROOM_TOKENS`；
+要管理所有房间再配 `AGENT_API_TOKEN`。至少配一种。
+
+---
+
+## 0.1 上一轮（2026-11-30）：手机端 + Agent API
+
+这一轮解决两件事：**手机端可用**、**给 Agent 提供 REST 接口**。桌面树状图的数据结构和布局规则没有改。
+
+### 手机端
+
+- `index.html`：viewport 明确 `maximum-scale=5, user-scalable=yes, viewport-fit=cover`，允许整页缩放。
+- `TreeDiagram.tsx`：
+  - 画布支持 `transform: scale` 缩放；单指仍是原生滚动，**双指捏合自己接管**（微信内置浏览器也能用）。
+  - 缩放时保持手指横向锚点；`− / 百分比 / ＋ / 全宽 / 居中` 五个控制；桌面支持 `Ctrl/⌘ + 滚轮`。
+  - 打开时自动把主干放到屏幕中间；手机上节点胶囊额外显示日期。
+  - 手机点节点改用 `MobileEventSheet` 底部抽屉，不再把 384px 卡片塞进画布。
+- `TopBar.tsx` / `CollabBar.tsx`：手机短标签 + `whitespace-nowrap`，320px 宽也能一行放下；
+  成员列表、数据菜单在手机上变底部弹层。
+- 所有表单/确认框：`max-h-[…dvh]` + `env(safe-area-inset-bottom)` + 滚动。
+- `#liveblocks-badge` 被压到 `z-index: 29`：页面正常显示，弹层打开时不会盖住按钮。
+- 删除顶部栏的 `backdrop-blur`——它会成为 fixed 子元素的包含块，曾导致移动端弹窗被限制在 95px 高的顶栏里。
+
+### Agent API
+
+- 新增 `functions/`（Cloudflare Pages Functions），路由 `functions/api/agent/[[path]].ts`。
+- 数据层用 Liveblocks REST：`GET /v2/rooms/:id/ydoc-binary` 读整份 Y.Doc，
+  `PUT /v2/rooms/:id/ydoc` 只合并本次增量 update；和浏览器协同不冲突。
+- 鉴权：最初的 `Authorization: Bearer <AGENT_API_TOKEN>`；2026-12-01 起支持按房间 Token，见上一节。
+- 端点：房间列表/创建、摘要、快照（含 Markdown）、事件搜索/增/改/软删/批量、国家分支、教材骨架。
+- 新增 `source: "agent"` 事件来源，网页端显示紫色「Agent」徽标。
+- `public/llms.txt` + `/api/agent/llms.txt` + `/api/agent/openapi.json`。
+- `npm run test:agent`：用内存 `Y.Doc` 模拟 Liveblocks，15 组测试（含并发合并、按房间 Token）全过；
+  另外用 `wrangler pages dev` 实测了路由、鉴权、CORS 和真实打包。
+
+### 部署需要用户手动做的
+
+在 Cloudflare Pages 环境变量里加 `LIVEBLOCKS_SECRET_KEY`（`sk_...`），以及至少一种 Agent Token：
+`AGENT_ROOM_TOKENS`（推荐，按房间）或 `AGENT_API_TOKEN`（管理员）。
+**不要**把 secret key 写成 `VITE_` 变量或提交到仓库。
 
 ---
 
