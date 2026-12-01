@@ -347,9 +347,10 @@ export function TreeDiagram() {
         ) : null}
       </div>
 
+      {/* 只锁横向回弹：纵向手势必须能继续传给页面，否则手机上会「只能左右拖、不能上下滚」 */}
       <div
         ref={viewportRef}
-        className="relative overflow-auto overscroll-contain pb-2"
+        className="relative overflow-auto overscroll-x-contain pb-2"
         style={{ touchAction: 'pan-x pan-y' }}
         onClickCapture={onClickCapture}
       >
