@@ -80,7 +80,7 @@ export function TreeNode({ node, expanded, layoutWidth, layoutHeight, compact = 
       {!compact && expanded ? (
         <div
           style={{ transform: cardTransform, width: CARD_WIDTH }}
-          className="absolute z-40 max-h-[56vh] overflow-y-auto overscroll-contain rounded-xl border border-ink-200 bg-white p-3 text-left shadow-pop animate-fade-slide-in"
+          className="absolute z-40 max-h-[56vh] cursor-auto overflow-y-auto overscroll-contain rounded-xl border border-ink-200 bg-white p-3 text-left shadow-pop animate-fade-slide-in"
         >
           <EventDetail
             event={event}

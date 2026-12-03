@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
 import { computeTreeLayout } from '../lib/layout';
 import { useMediaQuery } from '../lib/useMediaQuery';
 import { useStore } from '../store';
@@ -47,6 +55,15 @@ export function TreeDiagram() {
   const [zoom, setZoom] = useState(1);
   const zoomRef = useRef(zoom);
   zoomRef.current = zoom;
+  const [dragging, setDragging] = useState(false);
+  const dragRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    startScrollLeft: number;
+    startScrollY: number;
+    moved: boolean;
+  } | null>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
   const anchorRef = useRef<ZoomAnchor | null>(null);
   const pinchRef = useRef<{
@@ -223,6 +240,79 @@ export function TreeDiagram() {
     event.stopPropagation();
   };
 
+  /* ---------------- 桌面端按住拖动平移 ----------------
+   * 手机用原生触摸滚动；桌面没有“拖动滚动”的原生行为，所以这里补一个鼠标拖拽：
+   * 横向改 viewport.scrollLeft，纵向滚页面。按钮/表单/详情卡上不接管，避免影响点击和选字。
+   */
+  const interactiveTarget = (target: EventTarget | null): boolean =>
+    target instanceof Element &&
+    Boolean(
+      // 节点本身也允许拖：拖动时抑制 click，没拖动时仍然是普通点击
+      target.closest(
+        'a, input, textarea, select, [role="dialog"], [contenteditable="true"], .z-40',
+      ),
+    );
+
+  const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.pointerType !== 'mouse' || event.button !== 0) return;
+    if (interactiveTarget(event.target)) return;
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+    dragRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      startScrollLeft: viewport.scrollLeft,
+      startScrollY: window.scrollY,
+      moved: false,
+    };
+    setDragging(true);
+    try {
+      viewport.setPointerCapture(event.pointerId);
+    } catch {
+      /* 合成事件/不支持指针捕获时忽略，拖动仍可工作 */
+    }
+    event.preventDefault();
+  };
+
+  const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const dx = event.clientX - drag.startX;
+    const dy = event.clientY - drag.startY;
+    if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 4) return;
+    if (!drag.moved) {
+      drag.moved = true;
+      suppressClickRef.current = true;
+    }
+    event.preventDefault();
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+    viewport.scrollLeft = drag.startScrollLeft - dx;
+    window.scrollTo(0, Math.max(0, drag.startScrollY - dy));
+  };
+
+  const endDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    dragRef.current = null;
+    setDragging(false);
+    const viewport = viewportRef.current;
+    try {
+      if (viewport && viewport.hasPointerCapture(event.pointerId)) {
+        viewport.releasePointerCapture(event.pointerId);
+      }
+    } catch {
+      /* 忽略捕获失败 */
+    }
+    if (drag.moved) {
+      // 拖动结束时浏览器还会补一个 click，别让它误点到节点
+      window.setTimeout(() => {
+        suppressClickRef.current = false;
+      }, 50);
+    }
+  };
+
   if (state.events.length === 0) {
     return (
       <EmptyState>
@@ -319,7 +409,10 @@ export function TreeDiagram() {
               居中
             </button>
           </div>
-          <span className="ml-auto text-[11px] text-ink-400 sm:hidden">双指缩放 · 拖动平移</span>
+          <span className="ml-auto text-[11px] text-ink-400">
+            <span className="sm:hidden">双指缩放 · 拖动平移</span>
+            <span className="hidden sm:inline">按住画面拖动可平移</span>
+          </span>
         </div>
 
         {pendingBranches.length > 0 ? (
@@ -350,9 +443,16 @@ export function TreeDiagram() {
       {/* 只锁横向回弹：纵向手势必须能继续传给页面，否则手机上会「只能左右拖、不能上下滚」 */}
       <div
         ref={viewportRef}
-        className="relative overflow-auto overscroll-x-contain pb-2"
+        className={`relative overflow-auto overscroll-x-contain pb-2 ${
+          dragging ? 'cursor-grabbing select-none' : 'cursor-grab'
+        }`}
         style={{ touchAction: 'pan-x pan-y' }}
         onClickCapture={onClickCapture}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
+        onLostPointerCapture={endDrag}
       >
         <div
           className="relative mx-auto origin-top-left"

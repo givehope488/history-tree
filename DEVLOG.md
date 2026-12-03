@@ -23,6 +23,12 @@
 - `tools/test-worker-routing.mjs`：验证 `/api/agent` 走 Functions、其他路径走 ASSETS。
 - 本地用 `wrangler dev` 实测过：health 返回 JSON、OPTIONS 返回 204、未知路径回退到 index.html。
 
+### 桌面拖动平移
+
+- `TreeDiagram` 增加鼠标 pointer 拖拽：横向改 `viewport.scrollLeft`，纵向滚页面。
+- 只在空白画布上启动；按钮、链接、输入框和详情卡（`.z-40`）不接管，避免影响点击和选中文字。
+- 移动超过 4px 才判定为拖动，拖动结束后短暂抑制 click，避免误点节点；光标显示 `grab/grabbing`。
+
 ### 节点添加人
 
 - `TimelineEvent` 新增 `createdBy`：网页端新建节点时写当前昵称；编辑时保留原添加人，PATCH 不改它。
