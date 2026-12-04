@@ -258,6 +258,8 @@ export function TreeDiagram() {
     if (interactiveTarget(event.target)) return;
     const viewport = viewportRef.current;
     if (!viewport) return;
+    // 新一次按下先清掉上一次可能残留的抑制（例如拖动在窗口外松手、没收到 pointerup）
+    suppressClickRef.current = false;
     dragRef.current = {
       pointerId: event.pointerId,
       startX: event.clientX,
