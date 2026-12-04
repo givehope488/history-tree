@@ -1,4 +1,9 @@
-import type { NodeLayout } from '../lib/layout';
+import {
+  CHIP_SIDE_OFFSET,
+  CHIP_WIDTH,
+  CHIP_WIDTH_MAIN,
+  type NodeLayout,
+} from '../lib/layout';
 import { formatDisplay } from '../lib/time';
 import { useStore } from '../store';
 import { EventDetail } from './EventDetail';
@@ -29,18 +34,21 @@ export function TreeNode({ node, expanded, layoutWidth, layoutHeight, compact = 
     side === 'center'
       ? 'translate(-50%, -50%)'
       : side === 'right'
-        ? 'translate(14px, -50%)'
-        : 'translate(calc(-100% - 14px), -50%)';
+        ? `translate(${CHIP_SIDE_OFFSET}px, -50%)`
+        : `translate(calc(-100% - ${CHIP_SIDE_OFFSET}px), -50%)`;
 
   // 详情卡横向居中在节点上，并夹进可视范围；靠近底部时向上展开
   const half = CARD_WIDTH / 2;
-  const clampedX = Math.min(Math.max(node.x, half + 8), Math.max(layoutWidth - half - 8, half + 8));
-  const dx = clampedX - node.x;
-  const flipUp = node.y > layoutHeight * 0.6;
+  const clampedX = Math.min(
+    Math.max(node.labelX, half + 8),
+    Math.max(layoutWidth - half - 8, half + 8),
+  );
+  const dx = clampedX - node.labelX;
+  const flipUp = node.labelY > layoutHeight * 0.6;
   const cardTransform = `translate(calc(-50% + ${dx}px), ${flipUp ? 'calc(-100% - 18px)' : '18px'})`;
 
   return (
-    <div className="absolute" style={{ left: node.x, top: node.y, width: 0, height: 0 }}>
+    <div className="absolute" style={{ left: node.labelX, top: node.labelY, width: 0, height: 0 }}>
       <button
         type="button"
         aria-expanded={expanded}
@@ -48,7 +56,7 @@ export function TreeNode({ node, expanded, layoutWidth, layoutHeight, compact = 
         onClick={() => dispatch({ type: 'toggle-event', eventId: event.id })}
         style={{
           transform: chipTransform,
-          width: isMain ? 200 : 160,
+          width: isMain ? CHIP_WIDTH_MAIN : CHIP_WIDTH,
           borderColor: color,
         }}
         className={`absolute z-20 block rounded-lg border bg-white/95 px-2 py-1 text-left shadow-card no-tap-highlight transition-shadow hover:z-30 hover:shadow-pop ${

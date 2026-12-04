@@ -28,8 +28,8 @@ export interface TreeLayoutConfig {
   labelWidth: number;
   /** 图形外侧留白 */
   outerPad: number;
-  /** 同一分支同一时间层出现多个节点时的横向错开量 */
-  siblingSpread: number;
+  /** 同一分支同一时间层出现多个节点时，并排胶囊之间的横向间隙 */
+  siblingGap: number;
   /** 曲线接入的纵向跨度下限（实际跨度按水平距离自适应） */
   rampRiseMin: number;
   /** 曲线接入的纵向跨度上限 */
@@ -37,17 +37,28 @@ export interface TreeLayoutConfig {
 }
 
 export const DEFAULT_LAYOUT_CONFIG: TreeLayoutConfig = {
-  laneWidth: 184,
+  laneWidth: 208,
   minLevelGap: 104,
   comfortableGap: 132,
   topPad: 64,
   bottomPad: 96,
   labelWidth: 164,
   outerPad: 140,
-  siblingSpread: 26,
+  siblingGap: 12,
   rampRiseMin: 24,
   rampRiseMax: 52,
 };
+
+/* 节点胶囊的尺寸：布局引擎要用它判断同一时间层的节点会不会叠在一起，
+ * 所以必须和 TreeNode 实际渲染的宽度保持一致。 */
+export const CHIP_WIDTH = 160;
+export const CHIP_WIDTH_MAIN = 200;
+/** 胶囊离轨道线的横向距离 */
+export const CHIP_SIDE_OFFSET = 14;
+/** 估算的胶囊高度（两行标题的上限），用于碰撞判断 */
+const CHIP_HEIGHT = 48;
+/** 并排放不下时，同一组节点上下错开的步长 */
+const SIBLING_FALLBACK_STEP = 52;
 
 /** 曲线跨度与「离主干的水平距离」的比例：越靠外的分支曲线越舒展 */
 const RAMP_RISE_RATIO = 0.2;
@@ -72,8 +83,12 @@ export interface NodeLayout {
   color: string;
   lane: number;
   side: BranchSide;
+  /** 节点圆点 / 分支上的位置（始终落在轨道线上） */
   x: number;
   y: number;
+  /** 胶囊与详情卡的位置；同时间并排/错开时会偏离圆点 */
+  labelX: number;
+  labelY: number;
   isMain: boolean;
 }
 
@@ -205,28 +220,120 @@ export function computeTreeLayout(
   const levelIndex = new Map<string, number>();
   rawLevels.forEach((level, index) => levelIndex.set(level.key, index));
 
+  const chipWidthOf = (node: NodeLayout): number =>
+    node.isMain ? CHIP_WIDTH_MAIN : CHIP_WIDTH;
+
   const nodes: NodeLayout[] = [];
-  const siblingCount = new Map<string, number>();
   for (const event of events) {
     const index = levelIndex.get(timeKey(event.time));
     if (index === undefined) continue;
     const country = byId.get(event.countryId) ?? mainCountry;
     const lane = country ? laneOf.get(country.id) ?? 0 : 0;
     const side = sideOf(lane);
-    const groupKey = `${lane}|${timeKey(event.time)}`;
-    const seat = siblingCount.get(groupKey) ?? 0;
-    siblingCount.set(groupKey, seat + 1);
+    const x = xOfLane(lane);
     nodes.push({
       event,
       country,
       color: country?.color ?? NEUTRAL_COLOR,
       lane,
       side,
-      // 同分支同时间层的多个节点，沿轨道向外错开，保持 y 一致
-      x: xOfLane(lane) + seat * config.siblingSpread * (side === 'left' ? -1 : 1),
+      x,
       y: ys[index],
+      labelX: x,
+      labelY: ys[index],
       isMain: Boolean(country?.isMain),
     });
+  }
+
+  /* ---------- 4.1 同一分支、同一时间层：胶囊左右并排 ----------
+   * 旧做法只横向错开 26px，两个 160/200px 的胶囊会几乎完全叠住。
+   * 现在按胶囊实际宽度并排；并排后如果压到相邻分支同一时间的节点，
+   * 这一组退回上下错开，避免为了横向让位把整张图撑得过宽。 */
+  const groupByKey = new Map<string, NodeLayout[]>();
+  for (const node of nodes) {
+    const index = levelIndex.get(timeKey(node.event.time));
+    if (index === undefined) continue;
+    const key = `${index}|${node.lane}`;
+    const group = groupByKey.get(key);
+    if (group) group.push(node);
+    else groupByKey.set(key, [node]);
+  }
+
+  const groupsByLevel = new Map<number, NodeLayout[][]>();
+  for (const [key, group] of groupByKey) {
+    const level = Number(key.slice(0, key.indexOf('|')));
+    const list = groupsByLevel.get(level);
+    if (list) list.push(group);
+    else groupsByLevel.set(level, [group]);
+  }
+
+  const chipSpan = (node: NodeLayout): [number, number] => {
+    const width = chipWidthOf(node);
+    if (node.side === 'center') return [node.labelX - width / 2, node.labelX + width / 2];
+    if (node.side === 'right') {
+      return [node.labelX + CHIP_SIDE_OFFSET, node.labelX + CHIP_SIDE_OFFSET + width];
+    }
+    return [node.labelX - CHIP_SIDE_OFFSET - width, node.labelX - CHIP_SIDE_OFFSET];
+  };
+
+  const chipsCollide = (a: NodeLayout, b: NodeLayout): boolean => {
+    const [aLeft, aRight] = chipSpan(a);
+    const [bLeft, bRight] = chipSpan(b);
+    return (
+      Math.min(aRight, bRight) - Math.max(aLeft, bLeft) > 2 &&
+      Math.abs(a.labelY - b.labelY) < CHIP_HEIGHT - 2
+    );
+  };
+
+  for (const [level, levelGroups] of groupsByLevel) {
+    const levelY = ys[level];
+    // 默认左右并排：主干分列两侧，其他分支沿轨道向外排
+    for (const group of levelGroups) {
+      const count = group.length;
+      if (count < 2) continue;
+      const step = chipWidthOf(group[0]) + config.siblingGap;
+      const side = group[0].side;
+      group.forEach((node, seat) => {
+        const offset =
+          side === 'center'
+            ? (seat - (count - 1) / 2) * step
+            : side === 'right'
+              ? seat * step
+              : -seat * step;
+        node.labelX = xOfLane(node.lane) + offset;
+        node.labelY = levelY;
+      });
+    }
+
+    // 并排压到相邻分支时，把更靠外的那一组退回上下错开（最多 3 个）
+    const stacked = new Set<NodeLayout[]>();
+    for (let guard = 0; guard < 8; guard += 1) {
+      let changed = false;
+      outer: for (let i = 0; i < levelGroups.length; i += 1) {
+        for (let j = i + 1; j < levelGroups.length; j += 1) {
+          const first = levelGroups[i];
+          const second = levelGroups[j];
+          if (!first.some((a) => second.some((b) => chipsCollide(a, b)))) continue;
+          const firstStacked = stacked.has(first);
+          const secondStacked = stacked.has(second);
+          if (firstStacked && secondStacked) continue;
+          let target: NodeLayout[];
+          if (firstStacked) target = second;
+          else if (secondStacked) target = first;
+          else target = Math.abs(first[0].lane) >= Math.abs(second[0].lane) ? first : second;
+          if (target.length < 2 || target.length > 3) continue;
+          const count = target.length;
+          target.forEach((node, seat) => {
+            node.labelX = xOfLane(node.lane);
+            node.labelY = levelY + (seat - (count - 1) / 2) * SIBLING_FALLBACK_STEP;
+          });
+          stacked.add(target);
+          changed = true;
+          break outer;
+        }
+      }
+      if (!changed) break;
+    }
   }
 
   /* ----------------------------- 5. 分支轨道 ----------------------------- */

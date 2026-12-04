@@ -266,13 +266,9 @@ export function TreeDiagram() {
       startScrollY: window.scrollY,
       moved: false,
     };
-    setDragging(true);
-    try {
-      viewport.setPointerCapture(event.pointerId);
-    } catch {
-      /* 合成事件/不支持指针捕获时忽略，拖动仍可工作 */
-    }
-    event.preventDefault();
+    // 这里刻意不 setPointerCapture、也不 preventDefault：
+    // 指针捕获会把随后补发的 click 重定向到 viewport，节点按钮自己的 onClick 就收不到，
+    // 表现为「点节点没反应、展不开详情」。只有真正开始拖动（超过阈值）时才捕获指针。
   };
 
   const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -281,13 +277,21 @@ export function TreeDiagram() {
     const dx = event.clientX - drag.startX;
     const dy = event.clientY - drag.startY;
     if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 4) return;
+    const viewport = viewportRef.current;
+    if (!viewport) return;
     if (!drag.moved) {
       drag.moved = true;
       suppressClickRef.current = true;
+      setDragging(true);
+      try {
+        viewport.setPointerCapture(event.pointerId);
+      } catch {
+        /* 合成事件/不支持指针捕获时忽略，拖动仍可工作 */
+      }
+      // 拖动开始时如果浏览器已经选到了文字，清掉选区
+      window.getSelection()?.removeAllRanges();
     }
     event.preventDefault();
-    const viewport = viewportRef.current;
-    if (!viewport) return;
     viewport.scrollLeft = drag.startScrollLeft - dx;
     window.scrollTo(0, Math.max(0, drag.startScrollY - dy));
   };
